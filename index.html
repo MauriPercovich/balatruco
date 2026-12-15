@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Balatruco</title>
+<meta name="claude:search" content="Balatruco es un roguelike de cartas basado en el truco argentino y uruguayo, inspirado en Balatro. Jugás manos de truco contra rivales con IA sobre un paño de casino, cantás envido y truco, y cada punto suma fichas por multiplicador. Entre rivales comprás comodines, cábalas y coplas en una tienda para armar combos. El jefe final es Mandinga, el Diablo.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#f2c84b;--gold2:#c98f1a;--ink:#f6ecd6;--muted:#c9bda0;--chip:#3aa0ff;--mult:#ff4a4a;--money:#f2c84b;
+  --felt1:#145a36;--felt2:#0a2e1b;--felt3:#06200f;--wood1:#3a2414;--wood2:#22140a}
+body.uy{--felt1:#6a1622;--felt2:#3a0a12;--felt3:#22050a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%;overflow:hidden}
+body{font:600 17px/1.3 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;
+  background:radial-gradient(ellipse at 55% 45%,var(--felt1),var(--felt2) 60%,var(--felt3));transition:background .6s}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E")}
+h1,h2,h3,.slab{font-family:"Alfa Slab One",Georgia,serif;font-weight:400;letter-spacing:.01em}
+button{font:inherit;cursor:pointer;border:none;color:inherit}
+b.f{color:#6cc0ff}b.m{color:#ff6a6a}b.x{color:#ff8a3a}b.d{color:var(--gold)}
+</style>
+</head>
+<body>
+<style>
+#wrap{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}
+#app{display:grid;grid-template-columns:280px minmax(0,1fr);height:100%}
+#side{background:linear-gradient(180deg,var(--wood1),var(--wood2));border-right:4px solid #120a04;box-shadow:inset -2px 0 0 #6a4424,6px 0 24px rgba(0,0,0,.5);
+  padding:12px;display:flex;flex-direction:column;gap:9px;overflow:auto;position:relative;z-index:2}
+.logo{font-family:"Alfa Slab One";font-size:28px;text-align:center;color:var(--gold);text-shadow:0 2px 0 #6a1a10,0 0 18px rgba(242,200,75,.35);line-height:1}
+.logo small{display:block;font:600 12px "Barlow Condensed";letter-spacing:.12em;color:var(--muted);margin-top:3px}
+.panel{background:rgba(0,0,0,.32);border:1px solid rgba(242,200,75,.25);border-radius:10px;padding:8px 10px}
+#rivalBox{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center}
+#rivalBox .por{width:64px;height:64px;border-radius:10px;overflow:hidden;border:2px solid var(--gold2)}
+#rivalBox .rn{font-family:"Alfa Slab One";font-size:19px;line-height:1.05}
+#rivalBox .rt{font-size:14px;color:var(--muted)}
+#rivalRule{grid-column:1/-1;font-size:15px;color:#ffb0b0;background:rgba(120,0,20,.35);border-radius:6px;padding:4px 8px;display:none}
+.row{display:flex;justify-content:space-between;align-items:baseline}
+.lbl{font-size:14px;color:var(--muted)}
+#meta{font-family:"Alfa Slab One";font-size:22px;color:#ffb0b0}
+#score{font-family:"Alfa Slab One";font-size:34px;line-height:1.05;text-align:right}
+#partido{display:flex;flex-direction:column;gap:10px}
+#partido .pt{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px}
+#partido .who{font-size:15px;color:var(--muted)}#partido .who small{font-size:13px;opacity:.8}
+#partido .num{font-family:"Alfa Slab One";font-size:30px;line-height:1;text-align:right}
+#partido .fos{grid-column:1/-1}#partido .fos svg{height:30px;width:100%}
+#partido .riv .num{color:#ff9a8a}
+#partido .riv.near .num{animation:blink .6s infinite alternate}
+@keyframes blink{to{opacity:.45}}
+#cuenta{text-align:center;font-family:"Alfa Slab One";font-size:40px;line-height:1.1;color:#7cff9a;min-height:46px}
+#cuenta.r{color:#ff8a8a}
+#valeLbl{font-family:"Alfa Slab One";font-size:18px;color:var(--gold);text-align:center;margin-top:6px}
+#mironLbl{font-size:14px;text-align:center;color:#9fe0ff;max-width:110px}
+#muestra{display:flex;gap:4px}
+b.g{color:#7cff9a}
+#btnCfg{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid #7a5434;color:var(--gold);display:flex;align-items:center;justify-content:center;z-index:3}
+#btnCfg:hover{background:rgba(0,0,0,.55)}
+.cfg{display:flex;flex-direction:column;gap:14px;margin-top:16px}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:19px;background:rgba(0,0,0,.25);border-radius:10px;padding:10px 14px}
+.crow input[type=checkbox]{width:26px;height:26px;accent-color:#f2c84b}
+.crow input[type=range]{width:170px;accent-color:#f2c84b}
+.seg{display:flex;border-radius:9px;overflow:hidden;border:1px solid #7a5434}
+.seg button{padding:7px 14px;background:#3a2616;color:var(--ink);font:600 16px "Barlow Condensed"}
+.seg button.on{background:var(--gold);color:#2a1608}
+.confirm{display:flex;flex-direction:column;gap:10px;text-align:center;font-size:17px;color:#ffb0b0}
+#scoreBar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:4px}
+#scoreBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f2c84b,#ff8a3a);transition:width .4s}
+#pizarra{background:#1c2a22;border:3px solid #6a4424;border-radius:10px;padding:8px;box-shadow:inset 0 0 18px rgba(0,0,0,.6)}
+body.uy #pizarra{background:#2a1c20}
+#evName{text-align:center;font-family:"Alfa Slab One";font-size:17px;min-height:22px;color:#fff}
+#evName small{font:600 14px "Barlow Condensed";color:var(--muted)}
+.fm{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin-top:5px}
+.fm div{border-radius:8px;padding:5px 6px;text-align:center;font-family:"Alfa Slab One";font-size:24px;transition:transform .08s}
+#fich{background:#1d5c9e;box-shadow:inset 0 -3px 0 #0f3a66}#mult{background:#b8282a;box-shadow:inset 0 -3px 0 #6e1014}
+.fm span{font-family:"Alfa Slab One";font-size:20px;color:var(--muted)}
+.bump{transform:scale(1.18)}
+.tant{display:grid;grid-template-columns:52px 1fr;gap:4px 8px;align-items:center}
+.tant .who{font-size:14px;color:var(--muted)}
+.tant .who b{display:block;font-family:"Alfa Slab One";font-size:18px;color:var(--ink);font-weight:400}
+.tant svg{height:30px;width:100%}
+#money{font-family:"Alfa Slab One";font-size:26px;color:var(--money)}
+.sbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+.sbtn{background:#4a3220;border:1px solid #7a5434;border-radius:8px;padding:7px;font-size:15px;color:var(--ink)}
+.sbtn:hover{background:#5a3e28}
+</style>
+<div id="wrap"><div id="stage">
+<div id="app">
+  <aside id="side">
+    <button id="btnCfg" title="Ajustes (Esc)" aria-label="Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L14.9 3h-4l-.4 2.6c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.4 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg></button>
+    <div class="logo">BALATRUCO<small id="modeLbl">TRUCO ARGENTINO · ROGUELIKE</small></div>
+    <div class="panel" id="rivalBox"><div class="por" id="rivPor"></div><div><div class="rn" id="rivName">—</div><div class="rt" id="rivType"></div></div><div id="rivalRule"></div></div>
+    <div class="panel" id="partido">
+      <div class="pt"><div class="who">Vos <small>jugás a 15</small></div><div class="num" id="pPts">0</div><div id="pFos" class="fos"></div></div>
+      <div class="pt riv"><div class="who">Rival <small id="rTgt">juega a 15</small></div><div class="num" id="rPts">0</div><div id="rFos" class="fos"></div></div>
+    </div>
+    <div id="pizarra"><div id="evName">&nbsp;</div><div id="cuenta">&nbsp;</div></div>
+    <div class="panel" id="moneyPanel"><div class="row"><span class="lbl">Plata</span><span id="money">$0</span></div>
+      <div class="row"><span class="lbl">Mesa</span><span class="slab" id="mesaLbl">1 / 8</span></div></div>
+    <div class="sbtns"><button class="sbtn" id="btnDeck">Ver mazo</button><button class="sbtn" id="btnHelp">Jerarquía</button></div>
+  </aside>
+
+  <style>
+  #table{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;padding:10px 18px 12px;gap:6px;position:relative;overflow:hidden}
+  #rack{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+  .slots{display:flex;gap:8px;padding:7px;border-radius:12px;background:rgba(0,0,0,.25);border:1px dashed rgba(255,255,255,.12);min-height:118px;align-items:center}
+  .slots .cap{position:absolute;margin-top:-104px;font-size:13px;color:var(--muted);letter-spacing:.06em}
+  .tile{width:78px;height:104px;border-radius:9px;position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+    padding:6px 4px 5px;background:linear-gradient(170deg,#3a2a50,#1e1430);border:2px solid #6a5a8a;box-shadow:0 4px 10px rgba(0,0,0,.45);transition:transform .12s}
+  .tile:hover{transform:translateY(-4px) rotate(-1deg)}
+  .tile.r1{background:linear-gradient(170deg,#24425e,#132434);border-color:#4f86b8}
+  .tile.r2{background:linear-gradient(170deg,#2e5a34,#142a18);border-color:#5fae6a}
+  .tile.r3{background:linear-gradient(170deg,#6a2030,#2e0a14);border-color:#e05a6a}
+  .tile.cab{background:linear-gradient(170deg,#5a4a20,#2a200a);border-color:#d4a83a}
+  .tile.cop{background:linear-gradient(170deg,#3a2a14,#1a1208);border-color:#c98a3a}
+  .tile svg{width:52px;height:52px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+  .tile .tn{font-size:13px;line-height:1.05;text-align:center}
+  .tile.sel{outline:3px solid var(--gold);outline-offset:2px}
+  .tile.off{filter:grayscale(1) brightness(.6)}
+  .tile.jig{animation:jig .35s}
+  .tile.drag{opacity:.4}.tile.over{outline:3px dashed var(--gold);outline-offset:3px}
+  .tile .ord{position:absolute;top:3px;left:5px;font:700 12px "Barlow Condensed";color:rgba(255,255,255,.55)}
+  @keyframes jig{30%{transform:rotate(-7deg) scale(1.1)}60%{transform:rotate(6deg) scale(1.1)}}
+  .empty{width:78px;height:104px;border-radius:9px;border:2px dashed rgba(255,255,255,.1)}
+  #rivalArea{display:flex;justify-content:center;align-items:center;gap:22px;min-height:100px;position:relative}
+  #rHand .card{width:66px;height:99px}
+  #rHand{display:flex;gap:-10px}
+  #bubble{position:absolute;left:calc(50% + 140px);top:6px;background:#fff8e6;color:#1a1008;font-family:"Alfa Slab One";font-size:24px;padding:8px 16px;border-radius:16px;
+    box-shadow:0 6px 18px rgba(0,0,0,.4);opacity:0;transform:scale(.6);transition:all .18s;pointer-events:none;white-space:nowrap;z-index:5}
+  #bubble::before{content:"";position:absolute;left:-12px;top:22px;border:8px solid transparent;border-right:14px solid #fff8e6}
+  #bubble.on{opacity:1;transform:scale(1)}
+  #revealLbl{position:absolute;right:calc(50% + 140px);top:38px;font-family:"Alfa Slab One";font-size:20px;color:#1a1008;background:var(--gold);padding:6px 14px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.4);opacity:0;transition:opacity .2s;pointer-events:none}
+  #revealLbl.on{opacity:1}
+  #pBubble{position:absolute;left:calc(50% + 190px);bottom:120px;background:#fff8e6;color:#1a1008;font-family:"Alfa Slab One";font-size:22px;padding:8px 16px;border-radius:16px;
+    opacity:0;transform:scale(.6);transition:all .18s;pointer-events:none;z-index:5}
+  #pBubble.on{opacity:1;transform:scale(1)}
+  #center{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px}
+  #bazas{display:flex;justify-content:center;gap:34px}
+  .baza{width:104px;height:196px;position:relative}
+  .baza .slot{width:80px;height:120px;border-radius:9px;border:2px dashed rgba(255,255,255,.12);position:absolute;left:0;top:0}
+  .baza .slot+.res+.slot{left:22px;top:58px}
+  .baza .slot .card{width:80px;height:120px}
+  .baza .res{position:absolute;left:0;right:0;bottom:0;text-align:center;font-family:"Alfa Slab One";font-size:14px;height:18px;color:var(--muted)}
+  .baza .res.p{color:#7cff9a}.baza .res.r{color:#ff8a8a}
+  #pile{display:flex;flex-direction:column;align-items:center;gap:6px;width:110px}
+  #pile .lbl{text-align:center}
+  #muestraBox{display:none;flex-direction:column;align-items:center;gap:4px}
+  body.uy #muestraBox{display:flex}
+  #handArea{display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}
+  #hand{display:flex;gap:14px;justify-content:center;min-height:160px;align-items:flex-end}
+  #tantoLbl{font-size:15px;color:var(--muted);height:20px}
+  #tantoLbl b{color:var(--gold)}
+  .card{width:84px;height:126px;border-radius:9px;position:relative;filter:drop-shadow(0 5px 8px rgba(0,0,0,.45));transition:transform .15s}
+  .card svg{width:100%;height:100%;display:block}
+  #hand .card{width:104px;height:156px;cursor:pointer}
+  #hand .card:hover{transform:translateY(-14px) rotate(-1.5deg)}
+  #hand .card.tgt{outline:3px solid #7cff9a;outline-offset:3px;border-radius:9px}
+  #hand.locked .card{cursor:default;filter:drop-shadow(0 5px 8px rgba(0,0,0,.45)) brightness(.82)}
+  #hand.locked .card:hover{transform:none}
+  .card.in{animation:cin .32s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes cin{from{transform:translateY(40px) scale(.7) rotate(-8deg);opacity:0}}
+  .card.rin{animation:rin .32s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes rin{from{transform:translateY(-40px) scale(.7) rotate(8deg);opacity:0}}
+  .card.lose{filter:drop-shadow(0 5px 8px rgba(0,0,0,.45)) brightness(.55) saturate(.6)}
+  .card.win{filter:drop-shadow(0 0 10px rgba(242,200,75,.9))}
+  .card .enh{position:absolute;left:4px;right:4px;bottom:4px;font-size:11px;text-align:center;border-radius:4px;padding:1px 0;font-family:"Barlow Condensed";font-weight:700}
+  .card.dorada{box-shadow:0 0 0 3px #f2c84b,0 0 16px rgba(242,200,75,.7)}.card.dorada .enh{background:#f2c84b;color:#3a2600}
+  .card.marcada .enh{background:#b8282a;color:#fff}.card.salada .enh{background:#e8eef6;color:#1c3c66}.card.marcada::after{content:"";position:absolute;right:8px;top:30px;width:22px;height:22px;border-radius:50%;border:3px solid #b8282a;opacity:.75}
+  .card.vidrio{box-shadow:0 0 0 3px #9fe0ff,0 0 16px rgba(159,224,255,.7)}.card.vidrio .enh{background:#9fe0ff;color:#0a2a44}
+  .card.vidrio::before{content:"";position:absolute;inset:0;border-radius:9px;background:linear-gradient(130deg,rgba(255,255,255,.45),transparent 40%,rgba(255,255,255,.25) 60%,transparent);pointer-events:none}
+  .card .pz{position:absolute;top:-8px;right:-8px;background:var(--gold);color:#3a1a00;font:700 12px "Barlow Condensed";padding:2px 6px;border-radius:10px;box-shadow:0 2px 4px rgba(0,0,0,.4)}
+  #actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;min-height:50px}
+  .act{font-family:"Alfa Slab One";font-size:17px;padding:10px 16px;border-radius:10px;background:#f2e6c8;color:#2a1608;box-shadow:0 4px 0 #8a6a3a;transition:transform .06s}
+  .act:hover{transform:translateY(-2px)}.act:active{transform:translateY(2px);box-shadow:0 2px 0 #8a6a3a}
+  .act.tr{background:#ff6a3a;color:#fff;box-shadow:0 4px 0 #8a2a10}
+  .act.en{background:#3a8adf;color:#fff;box-shadow:0 4px 0 #1a4a8a}
+  .act.ok{background:#4fbf5a;color:#fff;box-shadow:0 4px 0 #1a6a24}
+  .act.no{background:#d03a3a;color:#fff;box-shadow:0 4px 0 #7a1414}
+  .act.gray{background:#5a4a3a;color:#e8dcc8;box-shadow:0 4px 0 #2a1e14}
+  .act:disabled{opacity:.35;pointer-events:none}
+  #prompt{font-family:"Alfa Slab One";font-size:18px;width:100%;text-align:center;color:#fff;min-height:0}
+  .pop{position:absolute;z-index:50;font-family:"Alfa Slab One";font-size:22px;padding:2px 10px;border-radius:8px;pointer-events:none;white-space:nowrap;
+    animation:pop .9s ease-out forwards;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+  .pop.f{background:#1d5c9e}.pop.m{background:#b8282a}.pop.x{background:#d4581a}.pop.d{background:#f2c84b;color:#3a2600}.pop.g{background:#4fbf5a}.pop.w{background:#fff8e6;color:#1a1008}
+  @keyframes pop{0%{transform:translate(-50%,0) scale(.5);opacity:0}15%{transform:translate(-50%,-14px) scale(1.15);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-44px) scale(1);opacity:0}}
+  #tip{position:fixed;z-index:60;max-width:260px;background:#1a120a;border:2px solid var(--gold2);border-radius:10px;padding:8px 10px;font-size:16px;pointer-events:none;display:none;box-shadow:0 8px 20px rgba(0,0,0,.6)}
+  #tip h4{font-family:"Alfa Slab One";font-weight:400;font-size:17px;margin-bottom:3px}
+  #tip .rar{font-size:13px;color:var(--muted)}
+  #sellBtn{position:fixed;z-index:61;display:none}
+  </style>
+  <main id="table">
+    <div id="rack">
+      <div><div class="lbl" style="margin:0 0 3px 4px">COMODINES <span id="jCount">0/5</span> · <span style="opacity:.75">arrastrá para ordenar: se activan de izquierda a derecha</span></div><div class="slots" id="jokers"></div></div>
+      <div><div class="lbl" style="margin:0 0 3px 4px;text-align:right">CÁBALAS</div><div class="slots" id="cabalas"></div></div>
+    </div>
+    <div id="rivalArea"><div id="revealLbl"></div><div id="rHand"></div><div id="bubble"></div></div>
+    <div id="center">
+      <div id="bazas"></div>
+      <div id="pile">
+        <div id="muestraBox"><div class="lbl" id="muestraTit">Muestra</div><div id="muestra"></div></div>
+        <div class="lbl" id="manoLbl"></div>
+        <div id="valeLbl"></div>
+        <div id="mironLbl"></div>
+      </div>
+    </div>
+    <div id="handArea"><div id="tantoLbl"></div><div id="hand"></div><div id="pBubble"></div></div>
+    <div id="actions"></div>
+    <section id="shopPanel">
+      <div class="shopTop">
+        <div class="shopBtns">
+          <button class="sbig next" id="btnNext">Siguiente<br>rival</button>
+          <button class="sbig rr" id="btnReroll">Cambiar<br><span id="rrCost">$4</span></button>
+          <div class="nextPrev" id="nextPrev"></div>
+        </div>
+        <div class="counter">
+          <div class="sign"><span>EL BOLICHE</span><small>bar · almacén · truco</small></div>
+          <div class="shelfRow"><div class="items" id="shopJ"></div><div class="divider"></div><div class="items" id="shopC"></div></div>
+          <div class="rail"></div>
+        </div>
+      </div>
+      <div class="shopBottom">
+        <div class="lbl">SOBRES</div>
+        <div class="items packs" id="shopP"></div>
+        <div class="lbl coplaInfo">Coplas: <span id="coplaLv"></span><br>Tocá un comodín tuyo (arriba) para venderlo.</div>
+      </div>
+      <div id="packOpen"><div class="packBox"><h3 id="packTitle"></h3><div class="items" id="packItems"></div><button class="big dim" id="packSkip">Saltear</button></div></div>
+    </section>
+  </main>
+</div>
+<div id="tip"></div>
+<div id="sellBar"><button id="mvL" class="act gray" aria-label="Mover a la izquierda">◀</button><button id="sellBtn" class="act no"></button><button id="mvR" class="act gray" aria-label="Mover a la derecha">▶</button></div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px;
+  background:radial-gradient(ellipse at center,rgba(0,0,0,.55),rgba(0,0,0,.88))}
+.ov.show{display:flex;animation:fade .25s}
+@keyframes fade{from{opacity:0}}
+.box{background:linear-gradient(180deg,#2a1a0e,#170d06);border:3px solid var(--gold2);border-radius:18px;padding:22px 26px;box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 0 0 2px #4a2e18;max-width:1100px;width:100%;max-height:94vh;overflow:auto}
+.box h2{font-size:34px;color:var(--gold);text-align:center;text-shadow:0 2px 0 #5a1a10}
+.big{font-family:"Alfa Slab One";font-size:20px;padding:13px 30px;border-radius:12px;background:linear-gradient(#ffe08a,#e0a92a);color:#2a1608;box-shadow:0 5px 0 #7a5410}
+.big:hover{filter:brightness(1.08)}.big:active{transform:translateY(3px);box-shadow:0 2px 0 #7a5410}
+.big.alt{background:linear-gradient(#e86a6a,#b8282a);color:#fff;box-shadow:0 5px 0 #5a0a10}
+.big.dim{background:linear-gradient(#6a5a48,#4a3a2a);color:#f0e4cc;box-shadow:0 5px 0 #241a10}
+/* menú */
+#menu{background:radial-gradient(ellipse at 50% 40%,#1a5a36,#06200f 70%)}
+#menu .title{font-family:"Alfa Slab One";font-size:clamp(56px,10vw,120px);color:var(--gold);line-height:.9;text-align:center;
+  text-shadow:0 5px 0 #7a1a10,0 10px 0 #3a0a06,0 0 40px rgba(242,200,75,.3)}
+#menu .sub{text-align:center;font-size:20px;color:var(--muted);letter-spacing:.2em;margin:14px 0 30px}
+#menu .fan{display:flex;justify-content:center;margin-bottom:26px;height:150px}
+#menu .fan .card{width:96px;height:144px;margin:0 -14px;transform-origin:50% 120%}
+.modes{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.mode{width:300px;border-radius:16px;padding:16px 18px;cursor:pointer;border:3px solid transparent;text-align:left;transition:transform .12s}
+.mode:hover{transform:translateY(-4px)}
+.mode h3{font-size:24px;margin-bottom:4px}
+.mode p{font-size:16px;color:#e8dcc8;line-height:1.35}
+.mode.ar{background:linear-gradient(160deg,#1f6a40,#0c3320);border-color:#4fbf7a}
+.mode.uy{background:linear-gradient(160deg,#7a1a28,#3a0810);border-color:#e05a6a}
+.mode .tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:10px;background:rgba(0,0,0,.3);margin-top:8px}
+#menuFoot{margin-top:22px;color:var(--muted);font-size:15px;text-align:center}
+/* mesa */
+.mesaRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0}
+.rv{border-radius:14px;padding:14px;background:rgba(0,0,0,.3);border:2px solid #4a3a2a;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.rv.cur{border-color:var(--gold);box-shadow:0 0 22px rgba(242,200,75,.25)}
+.rv.done{opacity:.45}
+.rv .por{width:86px;height:86px;border-radius:12px;overflow:hidden;border:2px solid var(--gold2)}
+.rv h3{font-size:20px}.rv .k{font-size:14px;color:var(--muted);letter-spacing:.08em}
+.rv .mt{font-family:"Alfa Slab One";font-size:24px;color:#ffb0b0}
+.rv .rule{font-size:15px;color:#ffb0b0;background:rgba(120,0,20,.35);border-radius:6px;padding:4px 8px}
+/* resumen */
+.sum{display:grid;grid-template-columns:1fr auto;gap:6px 30px;font-size:20px;margin:16px auto;max-width:380px}
+.sum b{font-family:"Alfa Slab One";color:var(--gold);font-weight:400;text-align:right}
+.center{text-align:center}
+.deckGrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-top:12px}
+.deckGrid .card{width:100%;height:auto;aspect-ratio:2/3}
+.help{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.help div{background:rgba(0,0,0,.3);border-radius:8px;padding:6px 10px;font-size:16px}
+.help b{font-family:"Alfa Slab One";font-weight:400;color:var(--gold);margin-right:6px}
+  #hand .card{width:88px;height:132px}.baza .slot,.card{width:64px;height:96px}#bazas{gap:12px}.tile,.empty{width:60px;height:80px}.tile svg{width:36px;height:36px}}
+</style>
+<style>
+#table.shopping>#rivalArea,#table.shopping>#center,#table.shopping>#handArea,#table.shopping>#actions{display:none}
+#shopPanel{display:none;flex-direction:column;gap:12px;overflow:auto;min-height:0;position:relative;animation:slideUp .45s cubic-bezier(.2,.9,.3,1.1)}
+#table.shopping #shopPanel{display:flex}
+@keyframes slideUp{from{transform:translateY(60px);opacity:0}}
+.shopTop{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:stretch}
+.shopBtns{display:flex;flex-direction:column;gap:12px}
+.sbig{font-family:"Alfa Slab One";font-size:20px;line-height:1.1;padding:16px 10px;border-radius:14px;color:#fff;transition:transform .08s}
+.sbig:hover{transform:translateY(-2px)}.sbig:active{transform:translateY(3px)}
+.sbig.next{background:linear-gradient(#e85a4a,#b8281e);box-shadow:0 6px 0 #5a0a08;font-size:22px;padding:22px 10px}
+.sbig.rr{background:linear-gradient(#5fbf5a,#2f8a2a);box-shadow:0 6px 0 #144a10}
+.sbig:disabled{filter:grayscale(.8) brightness(.6);pointer-events:none}
+.nextPrev{margin-top:auto;background:rgba(0,0,0,.3);border-radius:12px;padding:10px;text-align:center;border:1px solid rgba(242,200,75,.2)}
+.nextPrev .por{width:58px;height:58px;border-radius:10px;overflow:hidden;margin:4px auto;border:2px solid var(--gold2)}
+.nextPrev b{display:block;font-family:"Alfa Slab One";font-weight:400}
+.counter{position:relative;border-radius:16px;padding:0 18px 24px;margin-top:14px;background:linear-gradient(180deg,#5a3418,#3a200c 60%,#2a1606);
+  border:3px solid #1a0c04;box-shadow:inset 0 2px 0 #8a5a30,0 14px 30px rgba(0,0,0,.5)}
+.counter::before{content:"";position:absolute;inset:0;border-radius:14px;pointer-events:none;opacity:.25;
+  background:repeating-linear-gradient(90deg,transparent 0 38px,rgba(0,0,0,.35) 38px 40px)}
+.sign{position:relative;margin:-22px auto 10px;width:max-content;padding:8px 30px 6px;border-radius:12px;text-align:center;
+  background:#1a0a10;border:3px solid var(--gold);box-shadow:0 0 0 3px #b8281e,0 0 26px rgba(242,200,75,.35)}
+.sign span{font-family:"Alfa Slab One";font-size:30px;color:var(--gold);text-shadow:0 0 12px rgba(242,200,75,.6),0 2px 0 #b8281e;letter-spacing:.04em}
+.sign small{display:block;font-size:12px;letter-spacing:.3em;color:#ff9a8a;text-transform:uppercase}
+.shelfRow{position:relative;display:flex;gap:18px;justify-content:center;align-items:flex-end;flex-wrap:wrap}
+.divider{width:3px;align-self:stretch;background:linear-gradient(#8a5a30,#2a1606);border-radius:2px}
+.rail{position:absolute;left:10px;right:10px;bottom:10px;height:8px;border-radius:4px;background:linear-gradient(#f6d77a,#a8781a);box-shadow:0 2px 0 #4a2e08}
+.items{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.item{display:flex;flex-direction:column;align-items:center;gap:6px;width:138px;position:relative}
+.item .price{font-family:"Alfa Slab One";font-size:15px;background:#1a0a04;color:var(--gold);border:2px solid var(--gold2);border-radius:20px;padding:1px 12px;margin-bottom:-14px;z-index:2}
+.item .tile{width:92px;height:122px}.item .tile svg{width:62px;height:62px}
+.item .d{font-size:14px;color:#f0e4cc;text-align:center;line-height:1.2}
+.packs .item{flex-direction:row;width:auto;gap:12px;align-items:center}
+.packs .item .price{position:absolute;top:-12px;left:24px}
+.packs .item .d{max-width:120px;text-align:left}
+.packs .item>.buy{order:3}
+.packBox .item .d{min-height:54px}
+.packBox .items{gap:26px}
+.item .buy{font-family:"Alfa Slab One";font-size:15px;padding:6px 16px;border-radius:9px;background:var(--gold);color:#2a1608;box-shadow:0 3px 0 #7a5410}
+.item .buy:disabled{background:#5a4a3a;color:#a89880;box-shadow:none}
+.item.sold{visibility:hidden}
+.shopBottom{display:grid;grid-template-columns:auto minmax(0,1fr) 220px;gap:16px;align-items:center;background:rgba(0,0,0,.25);border-radius:14px;padding:10px 16px;border:1px dashed rgba(255,255,255,.12)}
+.shopBottom>.lbl:first-child{writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.2em}
+.packs{display:flex;gap:16px}
+.pack{width:82px;height:110px;border-radius:10px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  border:3px solid #1a0c04;box-shadow:0 6px 14px rgba(0,0,0,.5);transform:rotate(-2deg);transition:transform .12s}
+.pack:hover{transform:rotate(1deg) translateY(-4px)}
+.pack svg{width:50px;height:50px}.pack .pn{font-family:"Alfa Slab One";font-size:13px;text-align:center;line-height:1.05;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+.pack::before{content:"";position:absolute;left:0;right:0;top:10px;height:3px;background:repeating-linear-gradient(90deg,#fff 0 6px,transparent 6px 10px);opacity:.5}
+.pack.pj{background:linear-gradient(160deg,#4a3a8a,#1e1440)}.pack.pc{background:linear-gradient(160deg,#8a6a1a,#3a2a08)}.pack.pk{background:linear-gradient(160deg,#8a3a1a,#3a1408)}
+.coplaInfo{font-size:14px;line-height:1.35}
+#packOpen{display:none;position:fixed;inset:0;z-index:30;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(20,8,4,.86),rgba(0,0,0,.94))}
+#packOpen.on{display:flex;animation:fade .2s}
+.packBox{text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+.packBox h3{font-size:28px;color:var(--gold)}
+</style>
+<div class="ov show" id="menu">
+  <div class="fan" id="menuFan"></div>
+  <div class="title">BALATRUCO</div>
+  <div class="sub">UN ROGUELIKE DE TRUCO</div>
+  <div class="modes">
+    <div class="mode ar" id="playAR"><h3>Truco argentino</h3><p>Sin muestra y sin flor.</p><span class="tag">Paño verde</span></div>
+    <div class="mode uy" id="playUY"><h3>Truco uruguayo</h3><p>Con muestra y flor.</p><span class="tag">Paño rojo</span></div>
+  </div>
+  <div id="menuFoot">Ganale el partido a 8 mesas de rivales. Vos jugás siempre a 15; ellos cada vez a menos, y todos tienen su maña.<br>Tus comodines rompen las reglas del truco.</div>
+</div>
+<div class="ov" id="startOv"><div class="box" style="max-width:760px"><h2>Elegí con qué comodín arrancás</h2><div class="center lbl">Te lo llevás gratis a la primera mesa</div><div class="items" id="startItems" style="margin-top:18px;gap:28px"></div></div></div>
+<div class="ov" id="mesaOv"><div class="box"><h2 id="mesaTitle">Mesa 1</h2><div class="center lbl" id="mesaSub"></div><div class="mesaRow" id="mesaRow"></div><div class="center"><button class="big" id="btnFight">Sentarse a la mesa</button></div></div></div>
+<div class="ov" id="winOv"><div class="box" style="max-width:520px"><h2 id="winTitle">¡Ganaste la ronda!</h2><div class="sum" id="winSum"></div><div class="center"><button class="big" id="btnCash">Cobrar</button></div></div></div>
+<div class="ov" id="overOv"><div class="box" style="max-width:560px"><h2 id="overTitle">Te ganaron</h2><div class="center lbl" id="overSub"></div><div class="sum" id="overSum"></div><div class="center"><button class="big" id="btnAgain">Otra partida</button> <button class="big dim" id="btnMenu">Menú</button></div></div></div>
+<div class="ov" id="cfgOv"><div class="box" style="max-width:460px">
+  <h2>Ajustes</h2>
+  <div class="cfg">
+    <label class="crow"><span>Sonido</span><input type="checkbox" id="cfgSound"></label>
+    <label class="crow"><span>Volumen <b id="cfgVolLbl"></b></span><input type="range" id="cfgVol" min="0" max="100" step="5"></label>
+    <div class="crow"><span>Velocidad de las animaciones</span><div class="seg"><button id="cfgNormal">Normal</button><button id="cfgFast">Rápida</button></div></div>
+    <button class="big alt" id="cfgRestart">Reiniciar partida</button>
+    <div id="cfgConfirm" class="confirm">¿Seguro? Perdés todo el progreso de esta partida.<div><button class="big alt" id="cfgYes">Sí, reiniciar</button> <button class="big dim" id="cfgNo">No</button></div></div>
+    <button class="big dim" id="cfgMenu">Volver al menú</button>
+    <button class="big" data-close>Cerrar</button>
+  </div>
+</div></div>
+<div class="ov" id="deckOv"><div class="box"><h2>Tu mazo</h2><div class="deckGrid" id="deckGrid"></div><div class="center" style="margin-top:14px"><button class="big" data-close>Cerrar</button></div></div></div>
+<div class="ov" id="helpOv"><div class="box"><h2>Jerarquía de cartas</h2><div class="center lbl" id="helpSub"></div><div class="help" id="helpGrid"></div><div class="center" style="margin-top:14px"><button class="big" data-close>Cerrar</button></div></div></div>
+
+</div></div>
+<style>
+#sellBar{position:fixed;z-index:61;display:none;gap:6px}
+#sellBar .act{padding:8px 12px}
+#sellBar .act:disabled{opacity:.3}
+/* ───── celular en vertical ───── */
+body.portrait #app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+body.portrait #side{flex-direction:row;flex-wrap:wrap;gap:6px;padding:8px;border-right:0;border-bottom:3px solid #120a04;overflow:visible}
+body.portrait .logo{display:none}
+body.portrait #rivalBox{flex:1 1 100%;grid-template-columns:42px 1fr;gap:8px;padding:6px 48px 6px 8px}
+body.portrait #rivalBox .por{width:42px;height:42px}
+body.portrait #rivalBox .rn{font-size:16px}body.portrait #rivalBox .rt{font-size:12px}
+body.portrait #rivalRule{font-size:13px;padding:3px 6px}
+body.portrait #partido{flex:1 1 62%;flex-direction:row;gap:10px;padding:6px 8px}
+body.portrait #partido .pt{flex:1}
+body.portrait #partido .num{font-size:22px}
+body.portrait #partido .who small{display:none}
+body.portrait #partido .fos svg{height:18px}
+body.portrait #moneyPanel{flex:1 1 30%;padding:6px 8px}
+body.portrait #money{font-size:22px}body.portrait #mesaLbl{font-size:13px;font-family:'Barlow Condensed'}
+body.portrait .sbtns{flex:1 1 100%;grid-template-columns:1fr 1fr;gap:6px;margin-top:0}
+body.portrait .sbtn{padding:4px;font-size:13px}
+body.portrait #pizarra{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.9);z-index:40;min-width:230px;pointer-events:none;opacity:0;transition:opacity .15s,transform .15s}
+body.portrait #pizarra.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+body.portrait #table{padding:6px 8px 8px;gap:4px}
+body.portrait #rack{gap:8px}
+body.portrait #rack .lbl span:last-child{display:none}
+body.portrait .slots{gap:5px;padding:5px;min-height:74px}
+body.portrait .tile,body.portrait .empty{width:48px;height:64px;padding:3px 2px}
+body.portrait .tile svg{width:30px;height:30px}
+body.portrait .tile .tn{font-size:9.5px}
+body.portrait .tile .ord{font-size:9px;top:1px;left:3px}
+body.portrait #rivalArea{min-height:72px}
+body.portrait #rHand .card{width:44px;height:66px}
+body.portrait #bubble{left:calc(50% + 50px);top:4px;font-size:16px;padding:6px 10px}
+body.portrait #revealLbl{right:calc(50% + 50px);top:8px;font-size:14px}
+body.portrait #center{gap:6px}
+body.portrait #bazas{gap:8px}
+body.portrait .baza{width:74px;height:152px}
+body.portrait .baza .slot,body.portrait .baza .slot .card{width:56px;height:84px}
+body.portrait .baza .slot+.res+.slot{left:16px;top:46px}
+body.portrait .baza .res{font-size:11px}
+body.portrait #pile{width:72px}
+body.portrait #muestra .card{width:48px;height:72px}
+body.portrait #pile .lbl,body.portrait #manoLbl{font-size:12px}
+body.portrait #valeLbl{font-size:13px}body.portrait #mironLbl{font-size:11px}
+body.portrait #hand{gap:6px;min-height:132px}
+body.portrait #hand .card{width:86px;height:129px}
+body.portrait #hand .card:hover{transform:none}
+body.portrait #tantoLbl{font-size:13px}
+body.portrait #pBubble{left:calc(50% + 30px);bottom:150px;font-size:16px;padding:6px 10px}
+body.portrait #actions{gap:5px}
+body.portrait .act{font-size:14px;padding:8px 10px}
+body.portrait #prompt{font-size:14px}
+body.portrait .shopTop{grid-template-columns:1fr}
+body.portrait .shopBtns{flex-direction:row}
+body.portrait .shopBtns .sbig{flex:1;font-size:16px;padding:12px 6px}
+body.portrait .nextPrev{display:none}
+body.portrait .counter{padding:0 8px 22px}
+body.portrait .sign span{font-size:22px}
+body.portrait .item{width:120px}
+body.portrait .item .tile{width:70px;height:93px}body.portrait .item .tile svg{width:44px;height:44px}
+body.portrait .item .d{font-size:13px}
+body.portrait .shopBottom{grid-template-columns:1fr;padding:8px}
+body.portrait .shopBottom>.lbl:first-child{writing-mode:horizontal-tb;transform:none}
+body.portrait .packs{flex-wrap:wrap}
+body.portrait .box{padding:14px;border-radius:14px}
+body.portrait .box h2{font-size:24px}
+body.portrait .mesaRow{grid-template-columns:1fr;gap:8px;margin:10px 0}
+body.portrait .rv{display:grid;grid-template-columns:56px 1fr auto;text-align:left;gap:2px 10px;padding:8px}
+body.portrait .rv .por{width:56px;height:56px;grid-row:span 3}
+body.portrait .rv h3{font-size:17px}body.portrait .rv .mt{font-size:18px}
+body.portrait .rv .rule{grid-column:1/-1;font-size:13px}
+body.portrait .modes{flex-direction:column;align-items:center}
+body.portrait .mode{width:100%;max-width:380px}
+body.portrait #menu .fan{height:110px}body.portrait #menu .fan .card{width:70px;height:105px}
+body.portrait .deckGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+body.portrait .sum{font-size:16px}
+</style>
+<script src="js/rules.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
