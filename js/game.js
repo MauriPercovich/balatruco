@@ -94,7 +94,7 @@ function genMesa() {
   S.rivals = TIPO_RIVAL.map((t, i) => {
     let manas;
     if (i < 2) manas = tier === 0 ? [nextLight()] : [nextLight(), nextLight()];
-    else if (boss.id === 'mandinga') manas = [boss, nextLight()];
+    else if (boss.id === 'mandinga') manas = [boss, pick(light.filter(m => m.id !== 'pardero'))];
     else manas = tier === 0 ? [boss] : tier === 1 ? [boss, nextLight()] : [boss, heavy2];
     return { ...t, name: i === 2 ? boss.name : names[i], boss: i === 2, manas, mana: manas[0], target, tier };
   });
@@ -183,7 +183,7 @@ function renderRack() {
   S.jokers.forEach((inst, i) => {
     const t = tileEl('j', inst.id, inst); if (!activeJ(i)) t.classList.add('off');
     if (selJoker === i) t.classList.add('sel');
-    t.onclick = e => { e.stopPropagation(); if (replacing) { replacing(i); return; } if (busy) return; selJoker = selJoker === i ? -1 : i; renderRack(); showSell(t, i); };
+    t.onclick = e => { e.stopPropagation(); if (replacing) { replacing(i); return; } if (busy) return; selJoker = selJoker === i ? -1 : i; renderRack(); showSell(document.querySelectorAll('#jokers .tile')[i], i); };
     // arrastrar para ordenar: se activan de izquierda a derecha (los que multiplican conviene tenerlos al final)
     t.draggable = true;
     t.addEventListener('dragstart', e => { if (busy) { e.preventDefault(); return; } e.dataTransfer.setData('text/plain', String(i)); t.classList.add('drag'); tip.style.display = 'none'; });
@@ -203,14 +203,20 @@ function renderRack() {
 }
 const shopping = () => $('table').classList.contains('shopping');
 // tocar un comodín: barra con su descripción y flechas para ordenarlo (sin vender: ahora se reemplaza al comprar)
+// la barra vive dentro del escenario escalado: se ubica en coordenadas del escenario, bajo la ficha tocada
+function placeBar(bar, tile) {
+  const r = tile.getBoundingClientRect(); bar.style.display = 'flex';
+  const [x, yb] = toStage(r.left + r.width / 2, r.bottom + 6), [, yt] = toStage(0, r.top - 6);
+  const w = bar.offsetWidth, h = bar.offsetHeight, W = stage.offsetWidth, Hh = stage.offsetHeight;
+  bar.style.left = Math.max(4, Math.min(W - w - 4, x - w / 2)) + 'px'; bar.style.top = (yb + h > Hh - 4 ? Math.max(4, yt - h) : yb) + 'px';
+}
 function showSell(tile, i) {
   const bar = $('sellBar');
   if (selJoker !== i) { bar.style.display = 'none'; return; }
   const def = COMODIN[S.jokers[i].id];
   $('mvL').style.display = ''; $('mvR').style.display = '';
   $('sellBtn').innerHTML = `<b>${def.name}</b><span>${jokerDesc(def, S.jokers[i])}</span>`;
-  const r = tile.getBoundingClientRect(), [x, y] = toStage(r.left + r.width / 2, r.bottom + 6);
-  bar.style.display = 'flex'; bar.style.left = Math.max(4, Math.min(stage.offsetWidth - 330, x - 150)) + 'px'; bar.style.top = y + 'px';
+  placeBar(bar, tile);
   const move = d => e => { e.stopPropagation(); const j = i + d; if (j < 0 || j >= S.jokers.length || busy) return; [S.jokers[i], S.jokers[j]] = [S.jokers[j], S.jokers[i]]; selJoker = j; SND.card(); renderRack(); if (shopping()) renderShop(); showSell(document.querySelectorAll('#jokers .tile')[j], j); };
   $('mvL').onclick = move(-1); $('mvR').onclick = move(1); $('mvL').disabled = i === 0; $('mvR').disabled = i === S.jokers.length - 1;
   $('sellBtn').onclick = e => e.stopPropagation();
@@ -220,8 +226,7 @@ function showInfo(tile, name, desc, actLabel, act) {
   const bar = $('sellBar'); selJoker = -1;
   $('mvL').style.display = 'none'; $('mvR').style.display = 'none';
   $('sellBtn').innerHTML = `<b>${name}</b><span>${desc}</span>` + (actLabel ? `<button class="act ok" id="infoAct">${actLabel}</button>` : '');
-  const r = tile.getBoundingClientRect(), [x, y] = toStage(r.left + r.width / 2, r.bottom + 6);
-  bar.style.display = 'flex'; bar.style.left = Math.max(4, Math.min(stage.offsetWidth - 330, x - 150)) + 'px'; bar.style.top = y + 'px';
+  placeBar(bar, tile);
   if (actLabel) $('infoAct').onclick = e => { e.stopPropagation(); bar.style.display = 'none'; act(); };
 }
 // con 5/5, comprar pide elegir cuál reemplazar (no devuelve plata)
@@ -314,7 +319,7 @@ function canEnvido(w) {
 const maxTruco = w => w === 'p' && hasJ('trucoinfinito') ? 5 : 3;
 function canTruco(w) { const T = H.truco; if (T.level >= maxTruco(w)) return false; if (T.level > 0 && T.owner !== w) return false; if (w === 'p' && manaHas('mudo')) return false; return true; }
 const envKinds = () => aUno() ? ['falta'] : ['envido', 'real', 'falta']; // a un punto de ganar sólo se puede falta envido
-const tocoLbl = k => S.mode === 'uy' && k === 'envido' ? 'Toco envido' : ENV_NOMBRE[k];
+const tocoLbl = k => ENV_NOMBRE[k];
 function playerTurn() {
   return new Promise(res => {
     pending = res; handMode = 'turn'; renderHand();
@@ -325,7 +330,7 @@ function playerTurn() {
     }
     if (canEnvido('p')) for (const k of envKinds()) list.push(btn(tocoLbl(k), 'en', { type: 'envido', kind: k }));
     if (!hasJ('sinred')) list.push(btn('Me voy al mazo', 'gray', { type: 'mazo' }));
-    setActions(list, S.mode === 'uy' ? 'Tu turno: jugá una carta, tocá envido o gritá truco' : 'Tu turno: jugá una carta o cantá');
+    setActions(list);
   }).then(v => { handMode = 'locked'; setActions([]); renderHand(); return v; });
 }
 function ask(list, prompt) { return new Promise(res => { pending = res; setActions(list, prompt); }); }
@@ -666,7 +671,7 @@ async function playRound() {
   S.rivalPts = (manaHas('ventaja') ? 2 : 0) + (manaHas('patron') ? 4 : 0) + (manaHas('tahur') ? 1 : 0) + (hasJ('fiado') ? 3 : 0);
   S.playerPts = hasJ('pacto') ? 3 : 0;
   for (const j of S.jokers) if (j.id === 'manocaliente') j.v = 0;
-  if (manaHas('mandinga')) { await mandingaIntro(); document.body.classList.add('mandinga'); }
+  if (manaHas('mandinga')) { await mandingaIntro(); document.body.classList.add('mandinga'); requestAnimationFrame(alignMg); }
   S.mano = manaHas('tahur') ? 'r' : Math.random() < .5 ? 'p' : 'r';
   AI.newRival(r.tier || 0);
   inGame = true; H = null; renderAll(); setCuenta('', null);
@@ -845,6 +850,7 @@ function drone(sec = 3) {
   }
 }
 async function mandingaIntro() {
+  for (const f of ['mandinga_mesa.jpg', 'mandinga_mesa_v.jpg']) new Image().src = 'img/' + f;
   $('mgPor').innerHTML = ART.portrait('Mandinga', true);
   $('mgRule').innerHTML = manasHTML(S.manas);
   show('mandingaOv'); drone(4);
@@ -899,6 +905,14 @@ addEventListener('keydown', e => {
   if (handMode === 'turn' && pending && /^Digit[1-4]$/.test(e.code)) { const c = H.pHand[+e.code.slice(-1) - 1]; if (c) { const r = pending; pending = null; r({ type: 'play', card: c }); } }
 });
 
+// mesa de Mandinga: centra el render y las cartas del Diablo sobre las bazas
+function alignMg() {
+  if (!document.body.classList.contains('mandinga')) return;
+  const t = $('table'), bz = $('bazas');
+  const ox = Math.round(bz.offsetLeft + bz.offsetWidth / 2 - t.clientWidth / 2);
+  t.style.setProperty('--mgOx', ox + 'px');
+}
+addEventListener('resize', () => setTimeout(alignMg, 50));
 function resetUI() {
   RUN++; pending = null; targeting = null; busy = false; inGame = false; handMode = 'locked'; H = null;
   ['mesaOv', 'winOv', 'overOv', 'startOv', 'deckOv', 'helpOv', 'cfgOv', 'mandingaOv', 'victoryOv'].forEach(hide); document.body.classList.remove('mandinga');
