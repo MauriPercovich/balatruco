@@ -4,10 +4,21 @@ const ART = (() => {
   const COL = { espada: '#2a5fa6', basto: '#3c7d3a', oro: '#d49a12', copa: '#b8322a' };
   // ── palos (dibujados en una caja de -10..10 × -16..16) ──
   function pip(p) {
-    if (p === 'oro') return `<circle r="10" fill="#f0c03a" stroke="#8a5a00" stroke-width="1.6"/><circle r="6.6" fill="none" stroke="#a8700a" stroke-width="1.2"/><g stroke="#b07a10" stroke-width="1">${[0, 45, 90, 135].map(a => `<line x1="-6" y1="0" x2="6" y2="0" transform="rotate(${a})"/>`).join('')}</g><circle r="2.4" fill="#fff3b0" stroke="#8a5a00" stroke-width=".8"/>`;
-    if (p === 'copa') return `<path d="M-8.5,-11 Q-9,1 0,3.5 Q9,1 8.5,-11 Z" fill="#d23b2e" stroke="#6e1a14" stroke-width="1.3"/><ellipse cy="-11" rx="8.5" ry="2.4" fill="#f2c84b" stroke="#6e1a14" stroke-width="1"/><rect x="-1.6" y="3" width="3.2" height="7" fill="#f2c84b" stroke="#6e1a14" stroke-width=".8"/><ellipse cy="11.5" rx="6.5" ry="2.3" fill="#d23b2e" stroke="#6e1a14" stroke-width="1"/><path d="M-5,-6 Q-4,-1 -1,1" stroke="#ffb0a0" stroke-width="1.2" fill="none"/>`;
-    if (p === 'espada') return `<path d="M0,-17 L2.6,-12 L2.6,5.5 L-2.6,5.5 L-2.6,-12 Z" fill="#dfe6ee" stroke="#1c3c66" stroke-width="1.1"/><line x1="0" y1="-14" x2="0" y2="4" stroke="#9aaabd" stroke-width=".8"/><rect x="-8" y="5.4" width="16" height="3" rx="1.2" fill="#2a5fa6" stroke="#122a4a" stroke-width=".8"/><rect x="-1.5" y="8.4" width="3" height="6" fill="#7a4a22"/><circle cy="15.6" r="2.2" fill="#2a5fa6" stroke="#122a4a" stroke-width=".8"/>`;
-    return `<path d="M-2.6,15 L-4.6,-7 Q-5,-16 0,-16.5 Q5,-16 4.6,-7 L2.6,15 Z" fill="#a46a32" stroke="#4a2c12" stroke-width="1.2"/><circle cx="-4" cy="-3" r="1.9" fill="#3c7d3a"/><circle cx="4.2" cy="2" r="1.7" fill="#3c7d3a"/><circle cx="-3" cy="7" r="1.5" fill="#3c7d3a"/><path d="M-2,-13 Q0,-11 2,-13" stroke="#e0a870" stroke-width="1" fill="none"/>`;
+    if (p === 'oro') return `<circle r="10.4" fill="#f3c63e" stroke="#7a4e00" stroke-width="1.5"/><circle r="8" fill="#e0a822" stroke="#b07a10" stroke-width=".8"/>`
+      + `<g stroke="#fff0a8" stroke-width=".9" stroke-linecap="round">${[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(a => `<line x1="0" y1="-5.2" x2="0" y2="-7.4" transform="rotate(${a})"/>`).join('')}</g>`
+      + `<circle r="4.4" fill="#ffe27a" stroke="#9a6a08" stroke-width=".8"/><circle cx="-1.4" cy="-.8" r=".7" fill="#7a4e00"/><circle cx="1.4" cy="-.8" r=".7" fill="#7a4e00"/><path d="M-1.6,1.3 Q0,2.6 1.6,1.3" stroke="#7a4e00" stroke-width=".7" fill="none"/>`;
+    if (p === 'copa') return `<path d="M-8.6,-11.5 Q-9.4,0 0,3.4 Q9.4,0 8.6,-11.5 Z" fill="#c8302a" stroke="#5e140f" stroke-width="1.3"/>`
+      + `<path d="M-7.6,-6 Q0,-3.6 7.6,-6" stroke="#f2c84b" stroke-width="1.4" fill="none"/><ellipse cy="-11.5" rx="8.6" ry="2.5" fill="#f2c84b" stroke="#5e140f" stroke-width="1"/>`
+      + `<path d="M-1.8,3.2 L-1.2,6 Q-3,7 -1.2,8 L-1.6,9.6 L1.6,9.6 L1.2,8 Q3,7 1.2,6 L1.8,3.2Z" fill="#f2c84b" stroke="#5e140f" stroke-width=".8"/>`
+      + `<path d="M-7,12.6 Q0,8.4 7,12.6 Q0,14.6 -7,12.6Z" fill="#c8302a" stroke="#5e140f" stroke-width="1"/><path d="M-5.6,-8.6 Q-5.2,-3 -1.6,-.2" stroke="#ff9a8a" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+    if (p === 'espada') return `<path d="M0,-18 L2.8,-13 L2.4,5.4 L-2.4,5.4 L-2.8,-13 Z" fill="#e6edf4" stroke="#17355e" stroke-width="1.1"/><line x1="0" y1="-15" x2="0" y2="4.6" stroke="#9aaabd" stroke-width=".8"/>`
+      + `<path d="M-8.6,5.2 Q-9.6,7 -7.6,8.4 L7.6,8.4 Q9.6,7 8.6,5.2 Z" fill="#2a5fa6" stroke="#0f2546" stroke-width=".8"/><circle cx="-8.6" cy="6.8" r="1.3" fill="#f2c84b"/><circle cx="8.6" cy="6.8" r="1.3" fill="#f2c84b"/>`
+      + `<rect x="-1.6" y="8.4" width="3.2" height="6" fill="#6b3f1f" stroke="#3a2210" stroke-width=".6"/><line x1="-1.6" y1="10.4" x2="1.6" y2="10.4" stroke="#c9a06a" stroke-width=".6"/><line x1="-1.6" y1="12.4" x2="1.6" y2="12.4" stroke="#c9a06a" stroke-width=".6"/>`
+      + `<circle cy="16" r="2.3" fill="#f2c84b" stroke="#7a5200" stroke-width=".8"/>`;
+    return `<path d="M-2.8,15.4 L-4.8,-7 Q-5.4,-16.6 0,-17 Q5.4,-16.6 4.8,-7 L2.8,15.4 Q0,16.6 -2.8,15.4Z" fill="#a8692e" stroke="#43260c" stroke-width="1.2"/>`
+      + `<path d="M-1.6,-13 Q-2.6,0 -.8,13" stroke="#d29a5e" stroke-width="1.1" fill="none" stroke-linecap="round"/>`
+      + `<ellipse cx="-4.6" cy="-4" rx="1.8" ry="1.3" fill="#6b3f1f"/><ellipse cx="4.4" cy="2" rx="1.6" ry="1.2" fill="#6b3f1f"/><ellipse cx="-3.6" cy="8" rx="1.4" ry="1" fill="#6b3f1f"/>`
+      + `<path d="M4.6,-9 Q10,-12 9.4,-6 Q7.4,-7.6 4.6,-6.6Z" fill="#3c8a3a" stroke="#1e4a1c" stroke-width=".7"/><path d="M-4.6,-12 Q-9.6,-15 -9.4,-10 Q-7.4,-11 -4.8,-10Z" fill="#3c8a3a" stroke="#1e4a1c" stroke-width=".7"/>`;
   }
   const LAY = {
     1: [[50, 75]], 2: [[50, 46], [50, 104]], 3: [[50, 40], [50, 75], [50, 110]],
@@ -22,27 +33,49 @@ const ART = (() => {
       s += `<line x1="${a}" y1="9" x2="${b}" y2="9" stroke="${col}" stroke-width="2.4"/><line x1="${a}" y1="141" x2="${b}" y2="141" stroke="${col}" stroke-width="2.4"/>`; }
     return s;
   }
+  // figuras: sota (paje de pie), caballo (jinete) y rey (sentado), cada una con su palo en la mano
   function figura(n, p) {
     const c = COL[p], robe = { espada: '#3f6fb8', basto: '#4f8a3c', oro: '#c98a1a', copa: '#b8322a' }[p];
-    const tint = { espada: '#dbe6f6', basto: '#dcefd6', oro: '#f8ecc4', copa: '#f8dcd6' }[p];
-    let s = `<rect x="18" y="20" width="64" height="110" rx="6" fill="${tint}" stroke="${c}" stroke-width="3"/>`;
-    if (n === 11) { // caballo
-      s += `<path d="M36,118 Q30,98 38,84 Q34,70 42,60 L46,46 L50,54 Q58,50 64,58 Q74,64 70,74 L64,74 Q60,72 58,76 Q60,92 66,118 Z" fill="#8a5a32" stroke="#3a2210" stroke-width="1.4"/>
-        <path d="M46,46 Q40,58 38,72 Q44,66 48,58 Z" fill="#3a2210"/><circle cx="58" cy="62" r="1.8" fill="#111"/>
-        <path d="M40,96 Q50,86 66,92 L64,104 Q52,100 42,106 Z" fill="${robe}" stroke="#3a2210" stroke-width="1"/>`;
-      s += `<g transform="translate(66,40) scale(.62)">${pip(p)}</g>`;
-    } else {
-      const crown = n === 12;
-      s += `<path d="M30,128 L34,84 Q50,74 66,84 L70,128 Z" fill="${robe}" stroke="#2a1a10" stroke-width="1.4"/>
-        <path d="M44,80 L50,110 L56,80" fill="#f2e2b0" stroke="#2a1a10" stroke-width="1"/>
-        <rect x="34" y="112" width="32" height="4" fill="#f2c84b"/>
-        <circle cx="50" cy="64" r="11" fill="#f1c9a0" stroke="#2a1a10" stroke-width="1.2"/>
-        <circle cx="46" cy="63" r="1.3" fill="#222"/><circle cx="54" cy="63" r="1.3" fill="#222"/>`;
-      if (crown) s += `<path d="M38,76 Q50,92 62,76 Q58,72 50,73 Q42,72 38,76Z" fill="#e8e0d0" stroke="#2a1a10" stroke-width=".8"/>
-        <path d="M38,54 L40,42 L45,49 L50,39 L55,49 L60,42 L62,54 Z" fill="#f2c84b" stroke="#8a5a00" stroke-width="1.2"/><circle cx="50" cy="45" r="1.6" fill="#c0392b"/>`;
-      else s += `<path d="M37,58 Q38,46 50,46 Q63,46 64,58 Q50,53 37,58Z" fill="#c0392b" stroke="#2a1a10" stroke-width="1"/><path d="M60,49 Q72,36 70,30 Q64,40 56,47Z" fill="#f2f2f2" stroke="#666" stroke-width=".7"/>
-        <path d="M46,70 Q50,73 54,70" stroke="#7a3a2a" stroke-width="1.2" fill="none"/>`;
-      s += `<g transform="translate(${n === 12 ? 69 : 31},96) scale(.7)">${pip(p)}</g>`;
+    const robe2 = { espada: '#2a4a86', basto: '#356a28', oro: '#9a6810', copa: '#82201a' }[p];
+    const tint = { espada: '#e2eaf6', basto: '#e2f0dc', oro: '#faf0cc', copa: '#f9e2dc' }[p];
+    const skin = '#f1c9a0', ink = '#2a1a10';
+    let s = `<defs><linearGradient id="fg${n}${p}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="${tint}" stop-opacity="0"/></linearGradient></defs>`
+      + `<rect x="18" y="20" width="64" height="110" rx="6" fill="${tint}" stroke="${c}" stroke-width="2.6"/><rect x="18" y="20" width="64" height="50" rx="6" fill="url(#fg${n}${p})"/>`
+      + `<rect x="21.5" y="23.5" width="57" height="103" rx="4" fill="none" stroke="${c}" stroke-width=".8" opacity=".6"/>`;
+    const face = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${skin}" stroke="${ink}" stroke-width="1"/><circle cx="${cx - r * .35}" cy="${cy - r * .1}" r="${r * .11}" fill="${ink}"/><circle cx="${cx + r * .35}" cy="${cy - r * .1}" r="${r * .11}" fill="${ink}"/><path d="M${cx - r * .3},${cy + r * .4} Q${cx},${cy + r * .6} ${cx + r * .3},${cy + r * .4}" stroke="#8a3a2a" stroke-width=".9" fill="none"/>`;
+    if (n === 10) { // sota: paje de pie, palo en alto
+      s += `<path d="M42,126 L44,104 M58,126 L56,104" stroke="${robe2}" stroke-width="5" stroke-linecap="round"/>`
+        + `<ellipse cx="42" cy="127" rx="5" ry="2.2" fill="${ink}"/><ellipse cx="58" cy="127" rx="5" ry="2.2" fill="${ink}"/>`
+        + `<path d="M36,106 L39,74 Q50,68 61,74 L64,106 Q50,110 36,106Z" fill="${robe}" stroke="${ink}" stroke-width="1.2"/>`
+        + `<path d="M39,90 Q50,93 61,90" stroke="#f2c84b" stroke-width="2.4" fill="none"/><circle cx="50" cy="91.6" r="1.8" fill="#f2c84b" stroke="${ink}" stroke-width=".5"/>`
+        + `<path d="M40,76 Q30,84 33,104 L37,102 Q36,88 42,80Z" fill="${robe2}" stroke="${ink}" stroke-width=".8"/>`
+        + `<path d="M60,77 Q66,66 66,56" stroke="${robe}" stroke-width="5.4" stroke-linecap="round" fill="none"/><circle cx="66" cy="55" r="3" fill="${skin}" stroke="${ink}" stroke-width=".8"/>`
+        + `<path d="M40,78 Q36,92 40,100" stroke="${robe}" stroke-width="5" stroke-linecap="round" fill="none"/>`
+        + face(50, 62, 8.5)
+        + `<path d="M40.5,60 Q41,49 50,49 Q59.5,49 59.5,59 Q50,55 40.5,60Z" fill="${robe2}" stroke="${ink}" stroke-width=".9"/><path d="M57,52 Q68,40 66,33 Q61,42 54,50Z" fill="#fff" stroke="#888" stroke-width=".6"/>`
+        + `<g transform="translate(66,42) scale(.66)">${pip(p)}</g>`;
+    } else if (n === 11) { // caballo con jinete
+      s += `<path d="M28,124 L31,104 M42,124 L42,106 M60,124 L60,106 M72,124 L70,104" stroke="#6b4426" stroke-width="3.6" stroke-linecap="round"/>`
+        + `<path d="M27,106 Q26,92 36,90 L62,90 Q70,86 70,76 L66,66 Q72,60 78,66 L80,74 Q78,80 74,80 Q76,96 70,106 Q50,112 27,106Z" fill="#8a5a32" stroke="${ink}" stroke-width="1.2"/>`
+        + `<path d="M66,66 Q62,74 64,86" stroke="#4a2c14" stroke-width="3" fill="none"/><circle cx="74" cy="69" r="1.2" fill="${ink}"/>`
+        + `<path d="M28,96 Q20,100 22,112" stroke="#4a2c14" stroke-width="3" fill="none" stroke-linecap="round"/>`
+        + `<path d="M40,92 Q50,96 58,92 L56,100 Q48,103 42,100Z" fill="${robe2}" stroke="${ink}" stroke-width=".8"/>`
+        + `<path d="M42,92 L44,68 Q50,63 56,68 L58,92Z" fill="${robe}" stroke="${ink}" stroke-width="1.1"/>`
+        + `<path d="M55,71 Q60,60 60,50" stroke="${robe}" stroke-width="4.6" stroke-linecap="round" fill="none"/><circle cx="60" cy="49" r="2.6" fill="${skin}" stroke="${ink}" stroke-width=".7"/>`
+        + face(50, 58, 7)
+        + `<ellipse cx="50" cy="51" rx="10" ry="2.2" fill="${ink}"/><path d="M44,51 Q44,43 50,43 Q56,43 56,51Z" fill="${ink}"/><rect x="44" y="48.5" width="12" height="1.8" fill="${robe}"/>`
+        + `<g transform="translate(62,36) scale(.6)">${pip(p)}</g>`;
+    } else { // rey sentado en el trono, palo en la mano
+      s += `<path d="M28,40 Q28,30 38,30 L62,30 Q72,30 72,40 L72,118 L28,118Z" fill="${robe2}" opacity=".35"/>`
+        + `<path d="M30,124 L33,84 Q50,74 67,84 L70,124Z" fill="${robe}" stroke="${ink}" stroke-width="1.2"/>`
+        + `<path d="M33,84 Q30,104 30,124 L38,124 Q37,100 40,82Z" fill="#f6f2ea" stroke="${ink}" stroke-width=".7"/><path d="M67,84 Q70,104 70,124 L62,124 Q63,100 60,82Z" fill="#f6f2ea" stroke="${ink}" stroke-width=".7"/>`
+        + [[33, 96], [34, 108], [35, 118], [66, 96], [65, 108], [64, 118]].map(([x, y]) => `<path d="M${x},${y} l1,2 l-1,1.6 l-1,-1.6Z" fill="${ink}"/>`).join('')
+        + `<path d="M44,98 Q50,101 56,98" stroke="#f2c84b" stroke-width="2.4" fill="none"/>`
+        + `<path d="M59,86 Q66,90 62,100" stroke="${robe}" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="61" cy="101" r="2.8" fill="${skin}" stroke="${ink}" stroke-width=".7"/>`
+        + face(50, 64, 9.5)
+        + `<path d="M41.5,68 Q42,82 50,84 Q58,82 58.5,68 Q55,72 50,72 Q45,72 41.5,68Z" fill="#ece6da" stroke="${ink}" stroke-width=".7"/>`
+        + `<path d="M40,56 L41.5,43 L46,50 L50,40 L54,50 L58.5,43 L60,56Z" fill="#f2c84b" stroke="#7a5200" stroke-width="1.1"/><circle cx="50" cy="46" r="1.6" fill="#c0392b"/><circle cx="43" cy="51" r="1" fill="#2a5fa6"/><circle cx="57" cy="51" r="1" fill="#2a5fa6"/>`
+        + `<g transform="translate(63,104) scale(.62)">${pip(p)}</g>`;
     }
     return s;
   }
@@ -51,7 +84,7 @@ const ART = (() => {
     const key = c.p + c.n + (opts.pieza ? 'P' : '');
     if (cache[key]) return cache[key];
     const col = COL[c.p];
-    let s = `<svg viewBox="0 0 100 150" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="98" height="148" rx="8" fill="#fbf4e2" stroke="#b8a682" stroke-width="1.5"/>`;
+    let s = `<svg viewBox="0 0 100 150" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="pp" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#fffaee"/><stop offset="1" stop-color="#f1e6cc"/></radialGradient></defs><rect x="1" y="1" width="98" height="148" rx="8" fill="url(#pp)" stroke="#b8a682" stroke-width="1.5"/>`;
     s += pinta(c.p, col);
     s += `<line x1="9" y1="12" x2="9" y2="138" stroke="${col}" stroke-width="1"/><line x1="91" y1="12" x2="91" y2="138" stroke="${col}" stroke-width="1"/>`;
     if (c.n >= 10) s += figura(c.n, c.p);
@@ -102,7 +135,11 @@ const ART = (() => {
     guitar: '<path d="M36,56 Q18,58 20,76 Q22,94 40,92 Q54,90 56,76 Q66,72 64,60 Q62,46 48,50Z" fill="#c98a3a" stroke="#4a2a10" stroke-width="3"/><circle cx="40" cy="72" r="6" fill="#2a1a10"/><path d="M52,58 L84,14" stroke="#4a2a10" stroke-width="7" stroke-linecap="round"/>',
   };
   const txt = (t, c = '#fff') => `<text x="50" y="66" font-size="${t.length > 1 ? 46 : 54}" text-anchor="middle" font-family="Alfa Slab One,Georgia" fill="${c}" stroke="#000" stroke-width="2">${t}</text>`;
-  I.three = txt('3', '#ffd45a'); I.four4 = txt('4', '#9fe0ff'); I.seven = txt('7', '#ffd45a'); I.six = txt('6', '#ff9a7a'); I.n37 = txt('37', '#ffd45a'); I.two = txt('2', '#ffd45a');
+  I.three = txt('3', '#ffd45a'); I.n10 = txt('10', '#ffd45a');
+  I.hourglass = '<path d="M28,12 H72 V20 Q72,40 54,50 Q72,60 72,80 V88 H28 V80 Q28,60 46,50 Q28,40 28,20Z" fill="#f4e4c0" stroke="#4a2c12" stroke-width="4"/><path d="M36,78 Q50,62 64,78Z" fill="#d49a12"/><rect x="22" y="8" width="56" height="8" rx="3" fill="#8a5a32"/><rect x="22" y="84" width="56" height="8" rx="3" fill="#8a5a32"/>';
+  I.candle = '<path d="M50,10 Q60,24 50,34 Q40,24 50,10Z" fill="#ffb02a"/><path d="M50,18 Q55,26 50,31 Q45,26 50,18Z" fill="#fff3b0"/><rect x="38" y="36" width="24" height="50" rx="4" fill="#f4ecd8" stroke="#8a7a5a" stroke-width="3"/><ellipse cx="50" cy="88" rx="22" ry="6" fill="#8a5a32"/>';
+  I.devil = '<path d="M22,40 L14,10 L36,30Z M78,40 L86,10 L64,30Z" fill="#3a0a2a"/><circle cx="50" cy="54" r="30" fill="#7a1a4a" stroke="#2a0418" stroke-width="3"/><path d="M34,48 L44,52 M66,48 L56,52" stroke="#ffd45a" stroke-width="5" stroke-linecap="round"/><path d="M36,66 Q50,78 64,66" stroke="#2a0418" stroke-width="4" fill="none"/><path d="M50,84 L44,96 L56,96Z" fill="#2a0418"/>';
+  I.infinity = '<path d="M50,50 C40,30 14,30 14,50 C14,70 40,70 50,50 C60,30 86,30 86,50 C86,70 60,70 50,50Z" fill="none" stroke="#ffd45a" stroke-width="9"/>'; I.four4 = txt('4', '#9fe0ff'); I.seven = txt('7', '#ffd45a'); I.six = txt('6', '#ff9a7a'); I.n37 = txt('37', '#ffd45a'); I.two = txt('2', '#ffd45a');
   I.muestra = `<rect x="24" y="14" width="52" height="74" rx="7" fill="#fbf4e2" stroke="#7a5200" stroke-width="3" transform="rotate(-8 50 50)"/><g transform="translate(50,51) scale(1.5)">${pip('oro')}</g><path d="M14,86 L30,70 M86,86 L70,70" stroke="#f2c84b" stroke-width="4" stroke-linecap="round"/>`; I.n33 = txt('33', '#ffd45a'); I.one = txt('1ª', '#7cff9a'); I.four = txt('×4', '#ff7a7a');
   for (const p of ['espada', 'basto', 'oro', 'copa']) I[p] = `<g transform="translate(50,50) scale(2.6)">${pip(p)}</g>`;
   const icon = id => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${I[id] || I.star}</svg>`;
@@ -117,9 +154,16 @@ const ART = (() => {
     let s = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="${boss ? '#2a0a14' : '#14281c'}"/>`;
     if (boss) s += `<circle cx="50" cy="44" r="40" fill="#5a0a20" opacity=".6"/>`;
     s += `<path d="M14,100 Q16,72 50,70 Q84,72 86,100Z" fill="${shirt}"/>`;
-    if (name === 'Mandinga') {
-      s += `<circle cx="50" cy="48" r="22" fill="#a01a1a"/><path d="M32,32 L24,8 L40,28Z M68,32 L76,8 L60,28Z" fill="#2a0a0a"/><circle cx="42" cy="46" r="3.5" fill="#ffd45a"/><circle cx="58" cy="46" r="3.5" fill="#ffd45a"/><path d="M40,58 Q50,66 60,58" stroke="#2a0a0a" stroke-width="3" fill="none"/><path d="M44,64 L50,80 L56,64" fill="#2a0a0a"/></svg>`;
-      return s;
+    if (name === 'Mandinga') { // figura encapuchada en sombra, con ojos que brillan
+      return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="mgb" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#6a1a8a"/><stop offset="1" stop-color="#12021e"/></radialGradient>
+        <radialGradient id="mge"><stop offset="0" stop-color="#fff2a0"/><stop offset=".4" stop-color="#ff3a8a"/><stop offset="1" stop-color="#ff3a8a" stop-opacity="0"/></radialGradient></defs>
+        <rect width="100" height="100" fill="url(#mgb)"/>
+        <path d="M8,100 Q10,70 30,58 Q24,40 32,24 Q42,8 50,6 Q58,8 68,24 Q76,40 70,58 Q90,70 92,100Z" fill="#0a0210"/>
+        <path d="M30,24 L22,6 L38,20Z M70,24 L78,6 L62,20Z" fill="#0a0210"/>
+        <path d="M34,42 Q50,30 66,42 Q64,64 50,70 Q36,64 34,42Z" fill="#000"/>
+        <circle cx="42" cy="48" r="7" fill="url(#mge)"/><circle cx="58" cy="48" r="7" fill="url(#mge)"/>
+        <path d="M39,47 L45,49 M61,47 L55,49" stroke="#fff6c0" stroke-width="2" stroke-linecap="round"/>
+        <path d="M42,60 Q50,64 58,60" stroke="#ff3a8a" stroke-width="1.4" fill="none" opacity=".7"/></svg>`;
     }
     if (fem) s += `<path d="M26,54 Q24,20 50,20 Q76,20 74,54 Q74,74 66,74 L34,74 Q26,74 26,54Z" fill="${['#2a1a10', '#7a4a22', '#c0c0c0', '#a02a1a'][Math.floor(h(name, 4) * 4)]}"/>`;
     s += `<circle cx="50" cy="48" r="21" fill="${skin}"/>`;

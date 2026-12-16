@@ -33,7 +33,9 @@ function basePower(c) {
 const PIEZA_ORDEN = [2, 4, 5, 11, 10];
 const PIEZA_VAL = { 2: 30, 4: 29, 5: 28, 11: 27, 10: 27 };
 // Devuelve el número de pieza que representa la carta (o null). El rey toma el lugar de la pieza que salió de muestra.
+// m puede ser una muestra o una lista de muestras (comodín Doble Muestra): vale la pieza más alta
 function piezaDe(c, m) {
+  if (Array.isArray(m)) { let best = null; for (const x of m) { const p = piezaDe(c, x); if (p != null && (best == null || PIEZA_ORDEN.indexOf(p) < PIEZA_ORDEN.indexOf(best))) best = p; } return best; }
   if (!m || c.p !== m.p) return null;
   if (PIEZA_ORDEN.includes(c.n)) return c.n === m.n ? null : c.n;
   if (c.n === 12 && PIEZA_ORDEN.includes(m.n)) return m.n;
@@ -64,7 +66,7 @@ function tanto(hand, m) {
   return best;
 }
 function tieneFlor(hand, m) {
-  if (!m || hand.length < 3) return false;
+  if (!m || (Array.isArray(m) && !m.length) || hand.length < 3) return false;
   const pz = hand.filter(c => piezaDe(c, m) != null);
   if (pz.length >= 2) return true;
   const rest = hand.filter(c => piezaDe(c, m) == null);
@@ -112,6 +114,8 @@ function envidoQuerido(chain, falta) { return chain.includes('falta') ? falta : 
 function envidoNoQuerido(chain) { if (chain.length <= 1) return 1; return chain.slice(0, -1).reduce((s, c) => s + (ENV_PTS[c] || 0), 0) || 1; }
 
 // ── Truco ──
-const TRUCO_NOMBRE = ['', 'Truco', 'Retruco', 'Vale Cuatro'];
-const trucoPts = lvl => lvl + 1;               // puntos si se juega a ese nivel
-const trucoNoQuerido = newLvl => newLvl;        // si rechazan el nivel n, el que cantó gana n puntos
+// niveles 4 y 5 sólo con el comodín legendario Truco Infinito
+const TRUCO_NOMBRE = ['', 'Truco', 'Retruco', 'Vale Cuatro', 'Vale Seis', 'Vale Ocho'];
+const TRUCO_PTS = [1, 2, 3, 4, 6, 8];
+const trucoPts = lvl => TRUCO_PTS[lvl];                 // puntos si se juega a ese nivel
+const trucoNoQuerido = newLvl => TRUCO_PTS[newLvl - 1];  // si rechazan el nivel n, el que cantó gana lo que valía el anterior

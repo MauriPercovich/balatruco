@@ -44,16 +44,26 @@ const AI = (() => {
 
   // un farol sólo es creíble si todavía tiene cartas escondidas que puedan cambiar la mano:
   // si la carta que decide ya está en la mesa (o no le quedan cartas), no hay nada que mentir
+  // un farol sólo es creíble si todavía tiene cartas escondidas que puedan cambiar la mano y
+  // si lo que el jugador ya mostró no lo obliga a ganar todo lo que queda
   function credible(H) {
     if (!H.rHand.length) return false;
     if (H.cur.r && (H.trick === 2 || (H.res.length === 1 && H.res[0] !== 'r'))) return false;
+    if (H.res.includes('p') && !H.res.includes('r')) return false; // ya perdió una baza: necesita ganar todas
+    if (estimate(H) < .05) return false;
     return true;
   }
-  // cada rival tiene su carácter (más jugado o más cauto) y cada decisión tiene un poco de azar;
-  // sólo con cartas muy buenas no duda
-  let P = { env: 0, tru: 0, bluff: 1 };
-  function newRival() { P = { env: (r() * 4 - 2), tru: (r() * .12 - .06), bluff: .5 + r() * 1.1 }; }
-  const jit = k => (r() + r() + r() - 1.5) * k;
+  // sin ninguna chance de ganar la mano
+  const hopeless = H => estimate(H) <= 0.001;
+  // cada rival tiene su carácter (más jugado o más cauto) y cada decisión tiene un poco de azar.
+  // El escalón de la mesa decide cuánto se equivoca: novato (1-3), baqueano (4-6), tahúr (7-8).
+  // Sólo con cartas muy buenas no duda.
+  let P = { env: 0, tru: 0, bluff: 1, k: 1, tier: 0 };
+  function newRival(tier = 0) {
+    P = { env: (r() * 4 - 2), tru: (r() * .12 - .06), bluff: (.5 + r() * 1.1) * [1, 1.1, 1.25][tier], k: [1.5, 1, .6][tier], tier };
+  }
+  const jit = k => (r() + r() + r() - 1.5) * k * P.k;
+  const onlyFalta = (S, list) => S.aUno ? list.filter(x => x === 'falta') : list;
   function wantTruco(H, S) {
     const L = H.truco.level; if (L >= 3) return false;
     if (L > 0 && H.truco.owner !== 'r') return false;
@@ -68,30 +78,40 @@ const AI = (() => {
       const bluff = (.07 + (H.res[0] === 'r' ? .08 : 0) + (playerShowedWeak(H) ? .06 : 0)) * P.bluff;
       return r() < bluff;
     }
-    if (e > .88 || ej > .82) return r() < .7;
-    return credible(H) && r() < .04 * P.bluff; // farol de retruco / vale cuatro
+    if (e > .88 || ej > .8) return r() < .75;
+    return credible(H) && r() < .05 * P.bluff; // farol de retruco / vale cuatro
   }
+  // newLvl: el nivel que cantó el jugador. maxLvl: hasta dónde puede revirar el rival (3)
   function respondTruco(H, S, newLvl) {
-    if (S.boss === 'cuentero') return estimate(H) > .8 && newLvl < 3 ? 'raise' : 'quiero';
+    const canRaise = newLvl < 3;
     const e0 = estimate(H);
-    if (e0 > .88) return newLvl < 3 && r() < .6 ? 'raise' : 'quiero'; // cartas muy buenas: no duda
+    if (e0 > .88) return canRaise && r() < .7 ? 'raise' : 'quiero'; // cartas muy buenas: no duda
     let e = e0;
     // miedo al canto del jugador: menos miedo si ya lo agarró mintiendo o si tiró cartas flojas
     const fear = .15 * (1 - 1.8 * susp()) - (playerShowedWeak(H) ? .06 : 0);
     e -= Math.max(-.06, fear);
     const desperate = S.playerPts >= S.pTarget - 3 ? .06 : 0;
-    if (newLvl < 3 && e > .78 && r() < .6) return 'raise';
-    if (newLvl < 3 && e < .3 && credible(H) && r() < (.03 + susp() * .08) * P.bluff) return 'raise'; // contra-farol
-    const thr = [0, .40, .47, .55][newLvl] - desperate + P.tru + jit(.05);
+    // revirar con buenas cartas (bastante más seguido que antes)
+    if (canRaise && e > .72 && r() < .7) return 'raise';
+    if (canRaise && e > .6 && r() < .3) return 'raise';
+    // sin chances reales no quiere: si quiere mentir, revira (sólo si el farol es creíble)
+    if (e0 < .15) return canRaise && credible(H) && r() < (.05 + susp() * .1) * P.bluff ? 'raise' : 'noquiero';
+    if (canRaise && e < .3 && credible(H) && r() < (.04 + susp() * .08) * P.bluff) return 'raise'; // contra-farol
+    const thr = [0, .40, .47, .55, .6, .65][newLvl] - desperate + P.tru + jit(.05);
     return r() < sig((e - thr) / .09) ? 'quiero' : 'noquiero';
   }
   // en el uruguayo (con muestra) los tantos son más altos: las piezas valen 27 a 30
   const off = H => H.muestra ? 4 : 0;
   function wantEnvido(H, S) {
+    const k = wantEnvido0(H, S);
+    return k && S.aUno ? 'falta' : k; // a un punto de ganar sólo se puede falta envido
+  }
+  function wantEnvido0(H, S) {
     const t = H.rTanto - off(H), tj = t - P.env * .5 + jit(1.5);
     // "ir a la pesca": con buen tanto, a veces se calla para que el jugador cante y después le sube
     if (t >= 28 && !H.rFishDecided) { H.rFishDecided = true; if (r() < .2) H.rFishing = true; }
     if (H.rFishing) return null;
+    if (S.aUno) return t >= 29 || (t >= 26 && r() < .3) ? 'falta' : null;
     if (t >= 31 && (S.rivalTarget - S.rivalPts) <= 6 && r() < .5) return 'falta';
     if (t >= 31) return r() < .55 ? 'real' : 'envido'; // muy bueno: siempre canta
     if (tj >= 30) return r() < .5 ? 'real' : 'envido';
@@ -100,10 +120,12 @@ const AI = (() => {
     return r() < .08 * P.bluff ? 'envido' : null; // envido mentiroso, una vez cada tanto
   }
   function respondEnvido(H, S, chain) {
-    const t = H.rTanto - off(H), last = chain[chain.length - 1], raises = envidoRaises(chain);
+    const t = H.rTanto - off(H), last = chain[chain.length - 1], raises = onlyFalta(S, envidoRaises(chain));
     if (H.rFishing) { H.rFishing = false; if (!raises.length) return 'quiero'; return raises.includes('falta') && (t >= 31 || r() < .4) ? 'falta' : raises.includes('real') ? 'real' : raises[0]; }
-    if (t >= 31 && raises.length && r() < .55) return raises.includes('real') && r() < .6 ? 'real' : raises.includes('falta') && t >= 32 ? 'falta' : raises[0];
-    if (t < 22 && raises.length && r() < .03 * P.bluff) return raises[0]; // farol
+    // revirar: con muy buen tanto casi siempre, con bueno a veces
+    if (t >= 31 && raises.length && r() < .7) return raises.includes('real') && r() < .55 ? 'real' : raises.includes('falta') && t >= 32 ? 'falta' : raises[0];
+    if (t >= 29 && raises.length && r() < .35) return raises.includes('real') ? 'real' : raises[0];
+    if (t < 22 && raises.length && r() < .04 * P.bluff) return raises[0]; // farol
     let need = { envido: 26, real: 28, falta: 30 }[last] + (chain.length > 1 ? 1 : 0) + (S.mano === 'r' ? -.5 : .5);
     need -= (envSusp() - .2) * 6; // si el jugador miente seguido, le cree menos
     need += P.env + jit(1.8);
@@ -123,6 +145,7 @@ const AI = (() => {
       if (tieC && (H.res.length === 0 || H.res[0] !== 'p')) return tieC;
       return hand[0];
     }
+    if (P.tier === 0 && hand.length > 1 && r() < .1) return hand[Math.floor(r() * hand.length)]; // el novato a veces se equivoca
     if (hand.length === 3) return r() < .2 ? hand[2] : hand[1];
     if (H.res[H.res.length - 1] === 'r') return power(hand[hand.length - 1], m) >= 10 && r() < .5 ? hand[hand.length - 1] : hand[0];
     return hand[hand.length - 1];
@@ -138,5 +161,5 @@ const AI = (() => {
     }
     if (H.envido.pCalled && H.envido.shown) { mem.pEnv++; if (H.pTanto - off(H) < 25) mem.envBluff++; }
   }
-  return { newRival, estimate, wantTruco, respondTruco, wantEnvido, respondEnvido, chooseCard, observe, reset, mem: () => mem };
+  return { newRival, hopeless, estimate, wantTruco, respondTruco, wantEnvido, respondEnvido, chooseCard, observe, reset, mem: () => mem };
 })();

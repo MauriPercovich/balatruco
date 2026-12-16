@@ -3,14 +3,18 @@
 const PLAYER_TARGET = 15;
 const MESAS = 8;
 // puntos que necesita el rival para ganarte, por mesa: cada vez menos
-const RIVAL_TARGET_MESA = [0, 15, 14, 13, 12, 11, 10, 10, 9];
+const RIVAL_TARGET_MESA = [0, 15, 14, 13, 11, 10, 9, 8, 7];
+// escalones de dificultad: 0 = mesas 1-3, 1 = mesas 4-6, 2 = mesas 7-8
+const tierOf = mesa => mesa <= 3 ? 0 : mesa <= 6 ? 1 : 2;
+const LEGEND_MESA = 5;
 const TIPO_RIVAL = [
   { key: 'chico', label: 'Rival chico', pay: 3 },
   { key: 'grande', label: 'Rival grande', pay: 4 },
   { key: 'jefe', label: 'Jefe de mesa', pay: 5 },
 ];
-const EV_NOMBRE = { mano: 'Mano', truco: 'Truco', retruco: 'Retruco', vale4: 'Vale Cuatro', envido: 'Envido', real: 'Real Envido', falta: 'Falta Envido', flor: 'Flor', noquiero: 'No quiero', mazo: 'Al mazo' };
-const TRUCO_EVS = ['truco', 'retruco', 'vale4'], ENV_EVS = ['envido', 'real', 'falta'];
+const EV_NOMBRE = { mano: 'Mano', truco: 'Truco', retruco: 'Retruco', vale4: 'Vale Cuatro', vale6: 'Vale Seis', vale8: 'Vale Ocho', envido: 'Envido', real: 'Real Envido', falta: 'Falta Envido', flor: 'Flor', noquiero: 'No quiero', mazo: 'Al mazo' };
+const HAND_EVS = ['mano', 'truco', 'retruco', 'vale4', 'vale6', 'vale8'];
+const TRUCO_EVS = ['truco', 'retruco', 'vale4', 'vale6', 'vale8'], ENV_EVS = ['envido', 'real', 'falta'];
 
 // ── Comodines ──
 // passive: rompe una regla (se consulta en el motor). fn(ev, inst, S) → efectos sobre TUS puntos:
@@ -46,9 +50,24 @@ const COMODINES = [
   { id: 'chanta', name: 'El Chanta', rar: 1, cost: 5, icon: 'mask', desc: '<b class=d>+$3</b> cada vez que te dicen "no quiero" a un truco que cantaste sin tener ninguna mata.', descUY: '<b class=d>+$3</b> cada vez que te dicen "no quiero" a un truco que gritaste sin tener ninguna pieza ni mata.', fn: ev => ev.type === 'noquiero' && ev.rejected === 'truco' && !ev.hand.some(c => isMata(c, ev.muestra)) ? [{ $: 3 }] : [] },
   { id: 'avaro', name: 'El Avaro', rar: 1, cost: 4, icon: 'oro', desc: '<b class=d>+$1</b> por cada <b>oro</b> que gane una baza.', fn: ev => ev.cards.filter(c => c.p === 'oro').map(c => ({ $: 1, card: c })) },
   { id: 'primera', name: 'Ganador de Primera', rar: 1, cost: 4, icon: 'one', desc: '<b class=d>+$2</b> cada vez que ganás la primera baza.', on: { primeraGanada: () => ({ $: 2 }) } },
+  // baratos
+  { id: 'matecocido', name: 'Mate Cocido', rar: 1, cost: 3, icon: 'mate', desc: '<b class=d>+$1</b> extra cada vez que ganás un partido.' },
+  { id: 'paciente', name: 'El Paciente', rar: 1, cost: 3, icon: 'hourglass', desc: '<b class=g>+1</b> si ganás la mano llevándote la tercera baza.', fn: ev => ev.handWon && ev.res3 === 'p' ? [{ p: 1 }] : [] },
+  { id: 'demano', name: 'De Mano', rar: 1, cost: 3, icon: 'hand', desc: '<b class=g>+1</b> si ganás la mano siendo mano.', fn: ev => ev.handWon && ev.isMano ? [{ p: 1 }] : [] },
+  { id: 'depie', name: 'De Pie', rar: 1, cost: 3, icon: 'foot', desc: '<b class=g>+1</b> si ganás la mano siendo pie.', fn: ev => ev.handWon && !ev.isMano ? [{ p: 1 }] : [] },
+  { id: 'envidochico', name: 'Envido Chico', rar: 1, cost: 3, icon: 'eye', desc: '<b class=g>+1</b> si ganás un envido con 25 o menos.', descUY: '<b class=g>+1</b> si ganás un envido con 29 o menos.', fn: ev => ENV_EVS.includes(ev.type) && ev.tanto <= (ev.muestra ? 29 : 25) ? [{ p: 1 }] : [] },
+  { id: 'sotero', name: 'El Sotero', rar: 1, cost: 2, icon: 'n10', desc: '<b class=g>+1</b> si una <b>sota</b> gana una baza.', fn: ev => ev.cards.some(c => c.n === 10) ? [{ p: 1 }] : [] },
+  { id: 'barajador', name: 'Barajador', rar: 1, cost: 3, icon: 'paw', passive: true, desc: 'El primer <b>cambio</b> de cada tienda es gratis.' },
+  { id: 'contapardas', name: 'Contapardas', rar: 1, cost: 2, icon: 'eq', desc: '<b class=d>+$1</b> por cada parda de la mano que ganás.', fn: ev => ev.handWon && ev.pardas ? [{ $: ev.pardas }] : [] },
+  // legendarios: aparecen desde la mesa 5
+  { id: 'pacto', name: 'Pacto con Mandinga', rar: 4, cost: 13, icon: 'devil', passive: true, desc: 'Las <b>pardas son tuyas</b> siempre (aunque el rival tenga su maña) y arrancás cada partido con <b class=g>3 puntos</b>.' },
+  { id: 'trucoinfinito', name: 'Truco Infinito', rar: 4, cost: 12, icon: 'infinity', passive: true, desc: 'Después del vale cuatro podés subir a <b>Vale Seis</b> (6) y <b>Vale Ocho</b> (8).' },
+  { id: 'ojodiablo', name: 'Ojo del Diablo', rar: 4, cost: 12, icon: 'evil', passive: true, desc: 'Ves <b>siempre</b> todas las cartas del rival.' },
+  { id: 'payador', name: 'El Payador Eterno', rar: 4, cost: 14, icon: 'guitar', scale: true, desc: 'Cada canto querido que ganás (truco, envido o flor) le suma +1 para siempre. Suma eso en <b>todo punto</b> que hacés. <i>(Ahora: +{v})</i>', fn: (ev, i) => i.v > 0 ? [{ p: i.v }] : [] },
+  { id: 'cartabrava', name: 'Carta Brava', rar: 4, cost: 13, icon: 'espada', passive: true, desc: 'El <b>as de espadas</b> te toca a vos en todas las manos.' },
 ];
 const COMODIN = Object.fromEntries(COMODINES.map(c => [c.id, c]));
-const RAREZA = { 1: 'Común', 2: 'Poco común', 3: 'Raro' };
+const RAREZA = { 1: 'Común', 2: 'Poco común', 3: 'Raro', 4: 'Legendario' };
 
 // ── Mañas de los rivales: todos tienen una. Los jefes, más pesadas ──
 const MANAS = [
@@ -65,7 +84,7 @@ const JEFES = [
   { id: 'abuela', name: 'La Abuela', desc: 'En su mesa no se canta envido.', descUY: 'En su mesa no se toca envido.' },
   { id: 'mudo', name: 'El Mudo', desc: 'No podés cantar truco (él sí).', descUY: 'No podés gritar truco (él sí).' },
   { id: 'bruja', name: 'La Bruja', desc: 'Tus dos primeros comodines no funcionan.' },
-  { id: 'cuentero', name: 'El Cuentero', desc: 'Nunca dice "no quiero" al truco y su truco querido vale 1 más.' },
+  { id: 'cuentero', name: 'El Cuentero', desc: 'Nunca dice "no quiero" al truco (al envido sí) y su truco querido vale 1 más.', descUY: 'Nunca dice "no quiero" al truco (al envido y la flor sí) y su truco querido vale 1 más.' },
   { id: 'patron', name: 'El Patrón', desc: 'Arranca el partido con 4 puntos.' },
 ];
 const MANDINGA = { id: 'mandinga', name: 'Mandinga', desc: 'Recibe 5 cartas y se queda con las 3 mejores. Además, las pardas las gana él.' };
@@ -79,7 +98,7 @@ const CABALAS = [
   { id: 'sal', name: 'Sal gruesa', icon: 'salt', target: true, desc: 'Una carta de tu mano queda <b>Bendita</b>: <b>+3</b> a tu envido cuando la tenés.', apply: c => { c.enh = 'bendita'; } },
   { id: 'yerba', name: 'Mate amargo', icon: 'mate', desc: 'El rival <b>pierde 2 puntos</b>.', apply: null },
   { id: 'cinta', name: 'Cinta roja', icon: 'ribbon', desc: 'Ves todas las cartas del rival en esta mano.', apply: null },
-  { id: 'moneda', name: 'Moneda de la suerte', icon: 'coin', desc: 'Duplicá tu plata (máximo +$20).', apply: null },
+  { id: 'vela', name: 'Vela encendida', icon: 'candle', desc: 'El rival <b>pierde 1 punto</b>.', apply: null },
   { id: 'pata', name: 'Pata de conejo', icon: 'paw', desc: 'Cambiá tu mano por cartas nuevas (sólo antes de jugar una carta).', apply: null },
 ];
 const CABALA = Object.fromEntries(CABALAS.map(c => [c.id, c]));
