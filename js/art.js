@@ -137,6 +137,8 @@ const ART = (() => {
   const txt = (t, c = '#fff') => `<text x="50" y="66" font-size="${t.length > 1 ? 46 : 54}" text-anchor="middle" font-family="Alfa Slab One,Georgia" fill="${c}" stroke="#000" stroke-width="2">${t}</text>`;
   I.three = txt('3', '#ffd45a'); I.n10 = txt('10', '#ffd45a');
   I.hourglass = '<path d="M28,12 H72 V20 Q72,40 54,50 Q72,60 72,80 V88 H28 V80 Q28,60 46,50 Q28,40 28,20Z" fill="#f4e4c0" stroke="#4a2c12" stroke-width="4"/><path d="M36,78 Q50,62 64,78Z" fill="#d49a12"/><rect x="22" y="8" width="56" height="8" rx="3" fill="#8a5a32"/><rect x="22" y="84" width="56" height="8" rx="3" fill="#8a5a32"/>';
+  I.lock = '<rect x="26" y="44" width="48" height="40" rx="6" fill="#c9b48a"/><path d="M36,44 V32 Q36,18 50,18 Q64,18 64,32 V44" fill="none" stroke="#c9b48a" stroke-width="7"/><circle cx="50" cy="62" r="5" fill="#3a2a14"/><rect x="47.5" y="62" width="5" height="12" fill="#3a2a14"/>';
+  I.chair = '<rect x="30" y="10" width="8" height="80" rx="3" fill="#8a5a32"/><rect x="30" y="14" width="40" height="30" rx="5" fill="#a86a3a" stroke="#5a3418" stroke-width="3"/><rect x="26" y="50" width="48" height="10" rx="3" fill="#c98a4a" stroke="#5a3418" stroke-width="3"/><rect x="30" y="58" width="7" height="32" rx="2" fill="#8a5a32"/><rect x="63" y="58" width="7" height="32" rx="2" fill="#8a5a32"/>';
   I.candle = '<path d="M50,10 Q60,24 50,34 Q40,24 50,10Z" fill="#ffb02a"/><path d="M50,18 Q55,26 50,31 Q45,26 50,18Z" fill="#fff3b0"/><rect x="38" y="36" width="24" height="50" rx="4" fill="#f4ecd8" stroke="#8a7a5a" stroke-width="3"/><ellipse cx="50" cy="88" rx="22" ry="6" fill="#8a5a32"/>';
   I.devil = '<path d="M22,40 L14,10 L36,30Z M78,40 L86,10 L64,30Z" fill="#3a0a2a"/><circle cx="50" cy="54" r="30" fill="#7a1a4a" stroke="#2a0418" stroke-width="3"/><path d="M34,48 L44,52 M66,48 L56,52" stroke="#ffd45a" stroke-width="5" stroke-linecap="round"/><path d="M36,66 Q50,78 64,66" stroke="#2a0418" stroke-width="4" fill="none"/><path d="M50,84 L44,96 L56,96Z" fill="#2a0418"/>';
   I.infinity = '<path d="M50,50 C40,30 14,30 14,50 C14,70 40,70 50,50 C60,30 86,30 86,50 C86,70 60,70 50,50Z" fill="none" stroke="#ffd45a" stroke-width="9"/>'; I.four4 = txt('4', '#9fe0ff'); I.seven = txt('7', '#ffd45a'); I.six = txt('6', '#ff9a7a'); I.n37 = txt('37', '#ffd45a'); I.two = txt('2', '#ffd45a');
@@ -192,3 +194,188 @@ const ART = (() => {
   }
   return { card, BACK, icon, portrait, fosforos, COL };
 })();
+// ── v3: retratos con más detalle (Mandinga mantiene el suyo) ──
+/* Prototipo: retratos de rivales con más detalle (mismo estilo plano, más rasgos y carácter).
+   portrait2(name, boss) devuelve un SVG 100×100. */
+const PORTRAIT2 = (() => {
+  let uid = 0;
+  const h = (s, k) => { let x = 2166136261 ^ k; for (const ch of s) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); } return ((x >>> 0) % 1000) / 1000; };
+  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); };
+  const SKIN = ['#f3cfa8', '#e2b088', '#c48a5c', '#9a643a', '#74472a'];
+  const HAIR = { negro: '#1c1410', castaño: '#5a3420', rubio: '#c8a050', canoso: '#b8b4ac', blanco: '#e8e4dc', colorado: '#a8401e', gris: '#7a7670' };
+  // rasgos por personaje (los que no están, salen del nombre)
+  const CHAR = {
+    'El Tano': { skin: 1, hair: 'negro', hairT: 'peinado', must: 'bigoton', brows: 'gruesas', shirt: '#2f4f8a', neck: 'pañuelo', neckC: '#c8322a', hat: null },
+    'Doña Rosa': { fem: 1, skin: 0, hair: 'canoso', hairT: 'rodete', old: 1, shirt: '#7a3a5a', neck: 'broche', glasses: 'redondos', earrings: 1, lips: '#b04a5a' },
+    'El Ruso': { skin: 0, hair: 'rubio', hairT: 'corto', beard: 'barba', brows: 'claras', shirt: '#5a6a3a', neck: 'cuello', hat: 'gorro' },
+    'Chiche': { skin: 2, hair: 'negro', hairT: 'rulos', must: 'fino', shirt: '#c98a1a', neck: 'cuello', grin: 1 },
+    'El Colorado': { skin: 0, hair: 'colorado', hairT: 'corto', freckles: 1, must: 'colorado', shirt: '#3a6a4a', neck: 'pañuelo', neckC: '#e8c040' },
+    'Pocho': { skin: 1, hair: 'castaño', hairT: 'pelado', must: 'bigoton', chub: 1, shirt: '#b8322a', neck: 'tirantes', hat: 'boina', hatC: '#222' },
+    'La Turca': { fem: 1, skin: 2, hair: 'negro', hairT: 'largo', shirt: '#6a2a7a', earrings: 2, lips: '#a02a3a', brows: 'arqueadas', liner: 1 },
+    'El Flaco': { skin: 1, hair: 'castaño', hairT: 'jopo', thin: 1, stubble: 1, shirt: '#333', neck: 'cuello', hat: null },
+    'Tito': { skin: 1, hair: 'gris', hairT: 'entradas', old: 1, must: 'fino', shirt: '#4a6a9a', neck: 'cuello', glasses: 'cuadrados' },
+    'Cacho': { skin: 3, hair: 'negro', hairT: 'corto', must: 'bigoton', brows: 'gruesas', shirt: '#7a4a2a', neck: 'pañuelo', neckC: '#f0e6d0', hat: 'gaucho', hatC: '#3a2a1a' },
+    'La Negra': { fem: 1, skin: 3, hair: 'negro', hairT: 'afro', shirt: '#c83a3a', earrings: 2, lips: '#7a2a2a' },
+    'El Vasco': { skin: 0, hair: 'castaño', hairT: 'corto', chub: 1, must: 'bigoton', shirt: '#f0ece0', neck: 'pañuelo', neckC: '#c8322a', hat: 'boina', hatC: '#1a1a2a' },
+    'Coco': { skin: 2, hair: 'negro', hairT: 'rapado', stubble: 1, shirt: '#2a8a8a', neck: 'cadena', hat: 'gorra', hatC: '#1e4a8a' },
+    'Mirta': { fem: 1, skin: 1, hair: 'rubio', hairT: 'batido', old: 1, shirt: '#3a7a6a', earrings: 1, lips: '#c04a5a', glasses: 'gato' },
+    'El Gallego': { skin: 0, hair: 'negro', hairT: 'entradas', must: 'bigoton', chub: 1, shirt: '#f0ece0', neck: 'chaleco', neckC: '#3a2a1a' },
+    'Beto': { skin: 2, hair: 'castaño', hairT: 'peinado', grin: 1, shirt: '#8a2a4a', neck: 'cuello' },
+    'Pirucha': { fem: 1, skin: 0, hair: 'colorado', hairT: 'rulosF', freckles: 1, shirt: '#e0a020', earrings: 1, lips: '#c04a4a' },
+    'El Pelado': { skin: 2, hair: 'negro', hairT: 'pelado', brows: 'gruesas', must: 'bigoton', chub: 1, shirt: '#4a4a6a', neck: 'tirantes' },
+  };
+
+  function head(c, id) {
+    const sk = SKIN[c.skin], skD = shade(sk, -.18), skL = shade(sk, .12);
+    const w = c.chub ? 24 : c.thin ? 18.5 : 21, jaw = c.fem ? 64 : c.chub ? 67 : 66;
+    let s = `<defs><radialGradient id="sk${id}" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="${skL}"/><stop offset="1" stop-color="${sk}"/></radialGradient></defs>`;
+    // cuello con sombra
+    s += `<path d="M${50 - w * .45},60 L${50 - w * .5},76 Q50,82 ${50 + w * .5},76 L${50 + w * .45},60Z" fill="${skD}"/>`;
+    // orejas
+    s += `<ellipse cx="${50 - w}" cy="47" rx="3.6" ry="5.6" fill="${sk}"/><ellipse cx="${50 + w}" cy="47" rx="3.6" ry="5.6" fill="${sk}"/>`;
+    s += `<path d="M${50 - w - 1.2},45 q1.4,2 0,4.4 M${50 + w + 1.2},45 q-1.4,2 0,4.4" stroke="${skD}" stroke-width="1" fill="none"/>`;
+    // cara: óvalo con mandíbula
+    s += `<path d="M${50 - w},44 Q${50 - w},${24} 50,24 Q${50 + w},24 ${50 + w},44 Q${50 + w},${jaw - 8} 50,${jaw} Q${50 - w},${jaw - 8} ${50 - w},44Z" fill="url(#sk${id})"/>`;
+    // sombra bajo el pelo / mejillas
+    s += `<ellipse cx="${50 - w * .55}" cy="54" rx="4.5" ry="2.6" fill="#e0606a" opacity="${c.fem ? .28 : .14}"/><ellipse cx="${50 + w * .55}" cy="54" rx="4.5" ry="2.6" fill="#e0606a" opacity="${c.fem ? .28 : .14}"/>`;
+    if (c.freckles) for (let i = 0; i < 9; i++) s += `<circle cx="${50 + (i % 2 ? 1 : -1) * (5 + (i * 3.7) % 9)}" cy="${51 + (i * 1.7) % 4}" r=".7" fill="${shade(sk, -.35)}"/>`;
+    if (c.stubble) s += `<path d="M${50 - w * .8},54 Q50,${jaw + 4} ${50 + w * .8},54 Q${50 + w * .6},${jaw - 2} 50,${jaw - 1} Q${50 - w * .6},${jaw - 2} ${50 - w * .8},54Z" fill="#2a1a10" opacity=".18"/>`;
+    if (c.old) s += `<path d="M${50 - w * .62},43 q3,1.6 6,0 M${50 + w * .62},43 q-3,1.6 -6,0 M${50 - 9},58 q-2,2 -1,5 M${50 + 9},58 q2,2 1,5 M44,32 q6,-1.5 12,0" stroke="${shade(sk, -.28)}" stroke-width=".9" fill="none" opacity=".8"/>`;
+    return s;
+  }
+  function eyes(c) {
+    const lx = 42.5, rx = 57.5, y = 45;
+    let s = '';
+    for (const x of [lx, rx]) {
+      s += `<path d="M${x - 4.6},${y} Q${x},${y - 4} ${x + 4.6},${y} Q${x},${y + 3} ${x - 4.6},${y}Z" fill="#fbf7ee"/>`;
+      s += `<circle cx="${x + .3}" cy="${y - .2}" r="2.4" fill="${c.skin >= 3 ? '#2a1a10' : ['#4a3420', '#3a5a7a', '#4a6a3a'][Math.floor(h(c.name, 7) * 3)]}"/><circle cx="${x + .3}" cy="${y - .2}" r="1.2" fill="#0e0a08"/><circle cx="${x + 1.1}" cy="${y - 1}" r=".7" fill="#fff"/>`;
+      s += `<path d="M${x - 4.8},${y - .2} Q${x},${y - 4.4} ${x + 4.8},${y - .2}" stroke="#2a1a14" stroke-width="${c.liner ? 1.6 : 1.1}" fill="none"/>`;
+      if (c.old) s += `<path d="M${x - 4},${y - 1.4} Q${x},${y - 3.2} ${x + 4},${y - 1.4}" stroke="${shade(SKIN[c.skin], -.25)}" stroke-width="1.6" fill="none" opacity=".6"/>`;
+    }
+    // cejas
+    const bc = c.hairT === 'pelado' ? HAIR.canoso : (HAIR[c.hair] || '#2a1a10'), bw = c.brows === 'gruesas' ? 2.6 : c.brows === 'claras' ? 1.4 : 1.8;
+    const arch = c.brows === 'arqueadas' ? -2.6 : -1.2;
+    s += `<path d="M${lx - 5},${y - 5.5} Q${lx},${y - 7.5 + arch} ${lx + 4.5},${y - 6}" stroke="${shade(bc, -.15)}" stroke-width="${bw}" stroke-linecap="round" fill="none"/>`;
+    s += `<path d="M${rx - 4.5},${y - 6} Q${rx},${y - 7.5 + arch} ${rx + 5},${y - 5.5}" stroke="${shade(bc, -.15)}" stroke-width="${bw}" stroke-linecap="round" fill="none"/>`;
+    // nariz
+    const sk = SKIN[c.skin];
+    s += `<path d="M50.6,47.5 Q49,52.5 48.2,54.6 Q50,56 52.4,54.8" stroke="${shade(sk, -.32)}" stroke-width="1.15" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += `<path d="M47.4,55.6 Q50,57.2 52.8,55.6" stroke="${shade(sk, -.18)}" stroke-width="1.6" fill="none" opacity=".35" stroke-linecap="round"/>`;
+    // anteojos
+    if (c.glasses) {
+      const gc = c.glasses === 'gato' ? '#7a1a3a' : '#2a2a2a';
+      if (c.glasses === 'redondos') s += `<circle cx="${lx}" cy="${y}" r="5.6" fill="#cfe6ff" fill-opacity=".18" stroke="${gc}" stroke-width="1.3"/><circle cx="${rx}" cy="${y}" r="5.6" fill="#cfe6ff" fill-opacity=".18" stroke="${gc}" stroke-width="1.3"/><path d="M${lx + 5.6},${y} h${rx - lx - 11.2}" stroke="${gc}" stroke-width="1.3"/>`;
+      else if (c.glasses === 'gato') s += `<path d="M${lx - 6.5},${y - 3.5} L${lx + 5.5},${y - 2.5} L${lx + 4.5},${y + 3.5} L${lx - 4.5},${y + 3.5}Z M${rx + 6.5},${y - 3.5} L${rx - 5.5},${y - 2.5} L${rx - 4.5},${y + 3.5} L${rx + 4.5},${y + 3.5}Z" fill="#ffd0e0" fill-opacity=".15" stroke="${gc}" stroke-width="1.5"/><path d="M${lx + 5.5},${y - 1.5} h${rx - lx - 11}" stroke="${gc}" stroke-width="1.3"/>`;
+      else s += `<rect x="${lx - 5.6}" y="${y - 4}" width="11.2" height="8" rx="1.6" fill="#cfe6ff" fill-opacity=".15" stroke="${gc}" stroke-width="1.3"/><rect x="${rx - 5.6}" y="${y - 4}" width="11.2" height="8" rx="1.6" fill="#cfe6ff" fill-opacity=".15" stroke="${gc}" stroke-width="1.3"/><path d="M${lx + 5.6},${y} h${rx - lx - 11.2}" stroke="${gc}" stroke-width="1.3"/>`;
+    }
+    return s;
+  }
+  function mouth(c, jaw) {
+    const sk = SKIN[c.skin]; let s = '';
+    const my = 60;
+    if (c.grin) s += `<path d="M43,${my - 1} Q50,${my + 6} 57,${my - 1} Q50,${my + 2} 43,${my - 1}Z" fill="#5a1a1a"/><path d="M44.5,${my - .4} Q50,${my + 1.6} 55.5,${my - .4} L55,${my + .8} Q50,${my + 2.6} 45,${my + .8}Z" fill="#fff"/>`;
+    else if (c.fem) s += `<path d="M44.5,${my} Q47,${my - 1.8} 50,${my - .8} Q53,${my - 1.8} 55.5,${my} Q50,${my + 3.4} 44.5,${my}Z" fill="${c.lips || '#b0505a'}"/><path d="M44.5,${my} Q50,${my + 1} 55.5,${my}" stroke="${shade(c.lips || '#b0505a', -.3)}" stroke-width=".7" fill="none"/>`;
+    else s += `<path d="M45,${my} Q50,${my + 2.4} 55,${my}" stroke="${shade(sk, -.45)}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+    const mc = shade(HAIR[c.must === 'colorado' ? 'colorado' : c.hair] || '#2a1a10', c.hair === 'canoso' || c.hair === 'gris' ? -.1 : -.05);
+    if (c.must === 'bigoton' || c.must === 'colorado') s += `<path d="M39,${my - 1} Q42,${my - 6.5} 50,${my - 4.6} Q58,${my - 6.5} 61,${my - 1} Q57,${my - 2.4} 54,${my - 2} Q50,${my - 3} 46,${my - 2} Q43,${my - 2.4} 39,${my - 1}Z" fill="${mc}"/>`;
+    if (c.must === 'fino') s += `<path d="M42,${my - 2.4} Q46,${my - 4.6} 50,${my - 3.6} Q54,${my - 4.6} 58,${my - 2.4}" stroke="${mc}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+    if (c.beard) s += `<path d="M${29},44 Q30,${jaw + 6} 50,${jaw + 8} Q70,${jaw + 6} 71,44 Q68,58 60,60 Q55,64 50,64 Q45,64 40,60 Q32,58 29,44Z" fill="${shade(HAIR[c.hair], -.15)}"/><path d="M42,59 Q50,63 58,59" stroke="#5a2a1a" stroke-width="1.4" fill="none"/>`;
+    return s;
+  }
+  function hairBack(c) {
+    const hc = HAIR[c.hair], d = shade(hc, -.2);
+    if (c.hairT === 'largo') return `<path d="M27,46 Q22,18 50,16 Q78,18 73,46 L76,80 Q66,84 60,74 L40,74 Q34,84 24,80Z" fill="${d}"/>`;
+    if (c.hairT === 'afro') return `<circle cx="50" cy="36" r="30" fill="${hc}"/><circle cx="34" cy="24" r="12" fill="${shade(hc, .08)}" opacity=".5"/>`;
+    if (c.hairT === 'rulosF') return [[30, 30], [40, 20], [52, 17], [64, 21], [72, 32], [26, 44], [75, 46], [27, 58], [74, 60]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="${hc}"/>`).join('');
+    if (c.hairT === 'rodete') return `<circle cx="50" cy="16" r="9" fill="${hc}"/><circle cx="50" cy="16" r="9" fill="none" stroke="${d}" stroke-width="1"/>`;
+    if (c.hairT === 'batido') return `<path d="M26,46 Q20,12 50,10 Q80,12 74,46 Q72,30 50,28 Q28,30 26,46Z" fill="${hc}"/>`;
+    return '';
+  }
+  function hairFront(c, w) {
+    const hc = HAIR[c.hair], d = shade(hc, -.18);
+    switch (c.hairT) {
+      case 'peinado': return `<path d="M${50 - w - 1},44 Q${50 - w - 2},20 50,19 Q${50 + w + 3},20 ${50 + w + 1},42 Q${50 + w - 2},30 56,28 Q44,27 38,33 Q${50 - w + 2},36 ${50 - w - 1},44Z" fill="${hc}"/><path d="M56,28 Q46,26 40,32" stroke="${d}" stroke-width="1" fill="none"/>`;
+      case 'corto': return `<path d="M${50 - w - 1},42 Q${50 - w},20 50,20 Q${50 + w},20 ${50 + w + 1},42 Q${50 + w - 2},30 50,29 Q${50 - w + 2},30 ${50 - w - 1},42Z" fill="${hc}"/>`;
+      case 'rapado': return `<path d="M${50 - w},40 Q${50 - w},22 50,22 Q${50 + w},22 ${50 + w},40 Q${50 + w - 2},31 50,30 Q${50 - w + 2},31 ${50 - w},40Z" fill="${hc}" opacity=".55"/>`;
+      case 'rulos': return [[34, 32], [40, 25], [48, 22], [56, 22], [63, 26], [68, 33], [31, 40], [70, 41]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.6" fill="${hc}"/>`).join('');
+      case 'jopo': return `<path d="M${50 - w},42 Q${50 - w - 1},26 40,22 Q42,12 54,11 Q66,11 64,18 Q${50 + w + 1},22 ${50 + w},42 Q${50 + w - 2},31 54,29 Q46,27 ${50 - w + 2},33 Q${50 - w + 1},37 ${50 - w},42Z" fill="${hc}"/><path d="M43,20 Q50,13 60,15 M46,24 Q54,18 62,20" stroke="${shade(hc, .22)}" stroke-width="1.1" fill="none"/>`;
+      case 'entradas': return `<path d="M${50 - w - 1},44 Q${50 - w - 1},30 ${50 - w + 4},27 Q${50 - w + 6},34 ${50 - w + 2},44Z M${50 + w + 1},44 Q${50 + w + 1},30 ${50 + w - 4},27 Q${50 + w - 6},34 ${50 + w - 2},44Z M44,23 Q50,21 56,23 Q50,26 44,23Z" fill="${hc}"/>`;
+      case 'pelado': return `<path d="M${50 - w - 1},48 Q${50 - w - 1},38 ${50 - w + 2},35 Q${50 - w + 3},42 ${50 - w + 1},48Z M${50 + w + 1},48 Q${50 + w + 1},38 ${50 + w - 2},35 Q${50 + w - 3},42 ${50 + w - 1},48Z" fill="${hc}"/><ellipse cx="45" cy="29" rx="5" ry="2.2" fill="#fff" opacity=".25"/>`;
+      case 'largo': return `<path d="M${50 - w - 1},50 Q${50 - w - 3},20 50,19 Q${50 + w + 3},20 ${50 + w + 1},50 Q${50 + w - 1},32 58,28 Q50,34 40,30 Q${50 - w + 1},34 ${50 - w - 1},50Z" fill="${hc}"/>`;
+      case 'afro': return `<path d="M${50 - w},40 Q${50 - w},26 50,26 Q${50 + w},26 ${50 + w},40 Q${50 + w - 4},32 50,32 Q${50 - w + 4},32 ${50 - w},40Z" fill="${hc}"/>`;
+      case 'rulosF': return [[38, 27], [46, 24], [54, 24], [62, 27]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="${hc}"/>`).join('');
+      case 'rodete': return `<path d="M${50 - w - 1},46 Q${50 - w - 1},22 50,22 Q${50 + w + 1},22 ${50 + w + 1},46 Q${50 + w - 2},30 50,29 Q${50 - w + 2},30 ${50 - w - 1},46Z" fill="${hc}"/><path d="M40,27 Q50,24 60,27" stroke="${d}" stroke-width="1" fill="none"/>`;
+      case 'batido': return `<path d="M${50 - w - 2},48 Q${50 - w - 4},20 50,18 Q${50 + w + 4},20 ${50 + w + 2},48 Q${50 + w},30 60,30 Q52,24 44,29 Q${50 - w},32 ${50 - w - 2},48Z" fill="${hc}"/><path d="M44,29 Q54,22 62,28" stroke="${shade(hc, .25)}" stroke-width="1.2" fill="none"/>`;
+    }
+    return '';
+  }
+  function body(c) {
+    const sh = c.shirt, d = shade(sh, -.25), l = shade(sh, .12);
+    let s = `<path d="M10,100 Q12,80 30,75 Q40,72 50,73 Q60,72 70,75 Q88,80 90,100Z" fill="${sh}"/>`;
+    s += `<path d="M10,100 Q12,80 30,75 Q24,86 24,100Z" fill="${d}" opacity=".6"/><path d="M90,100 Q88,80 70,75 Q76,86 76,100Z" fill="${d}" opacity=".45"/>`;
+    s += `<path d="M30,76 Q38,73 44,74" stroke="${l}" stroke-width="1.4" fill="none" opacity=".7"/>`;
+    switch (c.neck) {
+      case 'pañuelo': s += `<path d="M38,74 L50,90 L62,74 Q50,79 38,74Z" fill="${c.neckC}"/><path d="M46,82 L44,94 L50,90 L56,94 L54,82" fill="${shade(c.neckC, -.15)}"/>`; break;
+      case 'cuello': s += `<path d="M39,74 L46,84 L50,77 L54,84 L61,74 Q50,79 39,74Z" fill="${shade(sh, .35)}"/><circle cx="50" cy="88" r="1.2" fill="${d}"/><circle cx="50" cy="95" r="1.2" fill="${d}"/>`; break;
+      case 'tirantes': s += `<path d="M36,76 L40,100 M64,76 L60,100" stroke="#2a2a2a" stroke-width="3.4"/>`; break;
+      case 'chaleco': s += `<path d="M30,76 Q40,82 46,100 L24,100 Q24,84 30,76Z M70,76 Q60,82 54,100 L76,100 Q76,84 70,76Z" fill="${c.neckC}"/><circle cx="48" cy="92" r="1" fill="#e8c040"/>`; break;
+      case 'cadena': s += `<path d="M40,76 Q50,90 60,76" stroke="#e8c040" stroke-width="1.6" fill="none" stroke-dasharray="1.6 1"/>`; break;
+      case 'clerical': s += `<path d="M42,74 Q50,78 58,74 L57,79 Q50,82 43,79Z" fill="#f4f4f4"/><rect x="47.5" y="74.5" width="5" height="5" fill="#f4f4f4"/>`; break;
+      case 'placa': s += `<path d="M39,74 L46,84 L50,77 L54,84 L61,74 Q50,79 39,74Z" fill="${shade(sh, .2)}"/><path d="M62,84 l3.4,1.6 3.4,-1.6 -.6,4 -2.8,2.4 -2.8,-2.4Z" fill="#e8c040" stroke="#8a6a10" stroke-width=".6"/>`; break;
+      case 'broche': s += `<path d="M38,74 Q50,80 62,74 L60,79 Q50,84 40,79Z" fill="${shade(sh, .3)}"/><circle cx="50" cy="83" r="2.4" fill="#e8d0a0" stroke="#a07a30" stroke-width=".8"/>`; break;
+    }
+    return s;
+  }
+  function hat(c, w) {
+    const hc = c.hatC || '#3a2a1a';
+    switch (c.hat) {
+      case 'boina': return `<path d="M${50 - w - 3},34 Q${50 - w - 4},18 50,17 Q${50 + w + 6},18 ${50 + w + 3},33 Q50,28 ${50 - w - 3},34Z" fill="${hc}"/><rect x="48.5" y="13" width="3" height="5" rx="1.4" fill="${hc}"/>`;
+      case 'gaucho': return `<ellipse cx="50" cy="29" rx="${w + 14}" ry="5.4" fill="${shade(hc, -.15)}"/><path d="M${50 - w + 2},29 Q${50 - w + 2},13 50,12 Q${50 + w - 2},13 ${50 + w - 2},29Z" fill="${hc}"/><rect x="${50 - w + 2}" y="23" width="${2 * w - 4}" height="3.4" fill="#a07a30"/>`;
+      case 'gorra': return `<path d="M${50 - w - 1},34 Q${50 - w - 1},16 50,16 Q${50 + w + 1},16 ${50 + w + 1},34Z" fill="${hc}"/><path d="M${50 + w - 6},33 Q${50 + w + 10},31 ${50 + w + 12},36 Q${50 + w},37 ${50 + w - 6},35Z" fill="${shade(hc, -.25)}"/><circle cx="50" cy="17" r="1.6" fill="${shade(hc, .3)}"/>`;
+      case 'quepi': return `<path d="M${50 - w - 1},34 L${50 - w + 1},18 Q50,13 ${50 + w - 1},18 L${50 + w + 1},34Z" fill="${hc}"/><rect x="${50 - w - 2}" y="28" width="${2 * w + 4}" height="6" fill="${shade(hc, -.3)}"/><path d="M${50 - w},34 Q50,40 ${50 + w},34 Q50,37 ${50 - w},34Z" fill="#111"/><circle cx="50" cy="23" r="3.4" fill="#e8c040" stroke="#8a6a10" stroke-width=".8"/>`;
+      case 'gorro': return `<path d="M${50 - w - 1},34 Q${50 - w},12 50,12 Q${50 + w},12 ${50 + w + 1},34Z" fill="#6a3a2a"/><rect x="${50 - w - 2}" y="29" width="${2 * w + 4}" height="6" rx="2.6" fill="#8a5a3a"/><circle cx="50" cy="11" r="3.6" fill="#e8e0d0"/>`;
+    }
+    return '';
+  }
+  function earrings(c) {
+    if (!c.earrings) return '';
+    const w = 21;
+    return c.earrings === 2 ? `<circle cx="${50 - w}" cy="55" r="3.4" fill="none" stroke="#e8c040" stroke-width="1.3"/><circle cx="${50 + w}" cy="55" r="3.4" fill="none" stroke="#e8c040" stroke-width="1.3"/>`
+      : `<circle cx="${50 - w}" cy="53.5" r="1.6" fill="#f0e8ff"/><circle cx="${50 + w}" cy="53.5" r="1.6" fill="#f0e8ff"/>`;
+  }
+  function bg(boss, id) {
+    return boss
+      ? `<defs><radialGradient id="bg${id}" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#6a1424"/><stop offset="1" stop-color="#1a0408"/></radialGradient></defs><rect width="100" height="100" fill="url(#bg${id})"/><path d="M0,70 Q50,56 100,70 L100,100 L0,100Z" fill="#000" opacity=".25"/>`
+      : `<defs><radialGradient id="bg${id}" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#3a5a40"/><stop offset="1" stop-color="#0e1e14"/></radialGradient></defs><rect width="100" height="100" fill="url(#bg${id})"/><path d="M0,74 Q50,62 100,74 L100,100 L0,100Z" fill="#000" opacity=".22"/>`;
+  }
+  function person(c, boss, extra = '') {
+    const id = ++uid, w = c.chub ? 24 : c.thin ? 18.5 : 21, jaw = c.fem ? 64 : c.chub ? 67 : 66;
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${bg(boss, id)}<g transform="translate(50 58) scale(1.2) translate(-50 -54)">${hairBack(c)}${body(c)}${head(c, id)}${eyes(c)}${mouth(c, jaw)}${hairFront(c, w)}${hat(c, w)}${earrings(c)}${extra}</g></svg>`;
+  }
+  // jefes con retrato propio
+  const BOSS = {
+    'El Tahúr': () => person({ name: 'El Tahúr', skin: 1, hair: 'negro', hairT: 'peinado', must: 'fino', brows: 'arqueadas', shirt: '#1a1a22', neck: 'chaleco', neckC: '#6a1424', hat: 'gaucho', hatC: '#111' }, true,
+      `<g transform="translate(64 70) rotate(18)"><rect width="13" height="18" rx="1.6" fill="#fbf6ea" stroke="#333" stroke-width=".6"/><text x="6.5" y="12" font-size="8" text-anchor="middle" fill="#b8322a" font-family="serif">1</text></g>`),
+    'La Abuela': () => person({ name: 'La Abuela', fem: 1, skin: 0, hair: 'blanco', hairT: 'rodete', old: 1, shirt: '#4a3a5a', neck: 'broche', glasses: 'redondos', earrings: 1, lips: '#a05a6a' }, true,
+      `<path d="M12,100 Q14,84 34,78 L40,100Z M88,100 Q86,84 66,78 L60,100Z" fill="#8a6a9a" opacity=".85"/>`),
+    'El Mudo': () => person({ name: 'El Mudo', skin: 2, hair: 'castaño', hairT: 'corto', brows: 'gruesas', shirt: '#3a4a3a', neck: 'cuello' }, true,
+      `<path d="M30,58 Q50,64 70,58 L72,70 Q50,78 28,70Z" fill="#8a2a2a"/><path d="M30,63 Q50,69 70,63" stroke="#5a1a1a" stroke-width="1" fill="none"/>`),
+    'La Bruja': () => person({ name: 'La Bruja', fem: 1, skin: 1, hair: 'negro', hairT: 'largo', shirt: '#2a1a3a', earrings: 2, lips: '#5a1a4a', brows: 'arqueadas', liner: 1 }, true,
+      `<path d="M28,32 Q50,24 72,32 Q50,20 28,32Z" fill="#6a1a6a"/><path d="M26,34 Q50,22 74,34 L72,28 Q50,14 28,28Z" fill="#5a2a7a"/><circle cx="50" cy="26" r="2.4" fill="#c8a0ff"/><circle cx="50" cy="91" r="5" fill="#9ad8ff" opacity=".8"/><circle cx="48.4" cy="89.4" r="1.4" fill="#fff"/>`),
+    'El Cuentero': () => person({ name: 'El Cuentero', skin: 1, hair: 'castaño', hairT: 'peinado', must: 'bigoton', grin: 1, chub: 1, shirt: '#8a5a1a', neck: 'pañuelo', neckC: '#2a6a8a', hat: 'boina', hatC: '#5a2a1a' }, true),
+    'El Patrón': () => person({ name: 'El Patrón', skin: 0, hair: 'canoso', hairT: 'entradas', must: 'bigoton', chub: 1, brows: 'gruesas', shirt: '#f0ece0', neck: 'chaleco', neckC: '#2a1a10', hat: 'gaucho', hatC: '#4a3a2a' }, true,
+      `<path d="M40,84 Q50,92 60,84" stroke="#e8c040" stroke-width="1.6" fill="none"/><circle cx="60" cy="84" r="2" fill="#e8c040"/>`),
+  };
+  BOSS['El Comisario'] = () => person({ name: 'El Comisario', skin: 1, hair: 'negro', hairT: 'corto', must: 'bigoton', brows: 'gruesas', chub: 1, shirt: '#1e2e4a', neck: 'placa', hat: 'quepi', hatC: '#1e2e4a' }, true);
+  BOSS['El Cura'] = () => person({ name: 'El Cura', skin: 0, hair: 'canoso', hairT: 'entradas', old: 1, shirt: '#141414', neck: 'clerical', glasses: 'redondos' }, true);
+  function portrait2(name, boss) {
+    if (BOSS[name]) return BOSS[name]();
+    const c = Object.assign({ name, skin: Math.floor(h(name, 1) * 4), hair: 'negro', hairT: 'corto', shirt: '#3f6fb8', neck: 'cuello' }, CHAR[name] || {});
+    c.name = name;
+    return person(c, boss);
+  }
+  return { portrait2, names: Object.keys(CHAR), bosses: Object.keys(BOSS) };
+})();
+
+{ const old = ART.portrait; ART.portrait = (name, boss) => name === 'Mandinga' ? old(name, boss) : PORTRAIT2.portrait2(name, boss); }
+

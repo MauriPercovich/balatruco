@@ -93,7 +93,7 @@ body.uy #pizarra{background:#2a1c20}
     <div class="logo">BALATRUCO<small id="modeLbl">TRUCO ARGENTINO · ROGUELIKE</small></div>
     <div class="panel" id="rivalBox"><div class="por" id="rivPor"></div><div><div class="rn" id="rivName">—</div><div class="rt" id="rivType"></div></div><div id="rivalRule"></div></div>
     <div class="panel" id="partido">
-      <div class="pt"><div class="who">Vos <small>jugás a 15</small></div><div class="num" id="pPts">0</div><div id="pFos" class="fos"></div></div>
+      <div class="pt"><div class="who">Vos <small id="pTgt">jugás a 9</small></div><div class="num" id="pPts">0</div><div id="pFos" class="fos"></div></div>
       <div class="pt riv"><div class="who">Rival <small id="rTgt">juega a 15</small></div><div class="num" id="rPts">0</div><div id="rFos" class="fos"></div></div>
     </div>
     <div id="pizarra"><div id="evName">&nbsp;</div><div id="cuenta">&nbsp;</div></div>
@@ -124,6 +124,8 @@ body.uy #pizarra{background:#2a1c20}
   .tile .ord{position:absolute;top:3px;left:5px;font:700 12px "Barlow Condensed";color:rgba(255,255,255,.55)}
   @keyframes jig{30%{transform:rotate(-7deg) scale(1.1)}60%{transform:rotate(6deg) scale(1.1)}}
   .empty{width:78px;height:104px;border-radius:9px;border:2px dashed rgba(255,255,255,.1)}
+  .empty.lock{border-style:solid;border-color:rgba(255,255,255,.06);background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}.empty.lock svg{width:34px;height:34px;opacity:.35}
+  .tile.silla{background:linear-gradient(170deg,#4a3420,#24180c);border-color:#c98a3a}
   #rivalArea{display:flex;justify-content:center;align-items:center;gap:22px;min-height:100px;position:relative}
   #rHand .card{width:66px;height:99px}
   #rHand{display:flex;gap:-10px}
@@ -342,7 +344,7 @@ body.uy #pizarra{background:#2a1c20}
     <div class="mode ar" id="playAR"><h3>Truco argentino</h3><p>Sin muestra y sin flor.</p><span class="tag">Paño verde</span></div>
     <div class="mode uy" id="playUY"><h3>Truco uruguayo</h3><p>Con muestra y flor.</p><span class="tag">Paño rojo</span></div>
   </div>
-  <div id="menuFoot">Ganale el partido a 8 mesas de rivales. Vos jugás siempre a 15; ellos cada vez a menos, y todos tienen su maña.<br>Tus comodines rompen las reglas del truco.</div>
+  <div id="menuFoot">Ganale el partido a 8 mesas de rivales. Vos jugás a cada vez más puntos; ellos siempre a lo mismo, y casi todos tienen su maña. Perdés un partido y se termina.<br>Tus comodines rompen las reglas del truco.</div>
 </div>
 <div class="ov" id="startOv"><div class="box" style="max-width:760px"><h2>Elegí con qué comodín arrancás</h2><div class="center lbl">Te lo llevás gratis a la primera mesa</div><div class="items" id="startItems" style="margin-top:18px;gap:28px"></div></div></div>
 <div class="ov" id="mesaOv"><div class="box"><h2 id="mesaTitle">Mesa 1</h2><div class="center lbl" id="mesaSub"></div><div class="mesaRow" id="mesaRow"></div><div class="center"><button class="big" id="btnFight">Sentarse a la mesa</button></div></div></div>

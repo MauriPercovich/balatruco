@@ -75,7 +75,7 @@ function cantoSound(who, text) {
 let S = null, H = null;
 function newRun(mode) {
   S = { mode, mesa: 1, idx: 0, money: 4, jokers: [], cabalas: [], coplas: {}, enh: {}, rivals: [], usedBosses: [],
-    rivalPts: 0, playerPts: 0, rivalTarget: 15, mana: null, mano: 'p', roundOver: null, rerollCost: 4,
+    rivalPts: 0, playerPts: 0, rivalTarget: 15, slots: 3, mana: null, mano: 'p', roundOver: null, rerollCost: 4,
     stats: { hands: 0, trucos: 0, envidos: 0, puntos: 0 } };
   document.body.classList.toggle('uy', mode === 'uy');
   $('modeLbl').textContent = mode === 'uy' ? 'TRUCO URUGUAYO · ROGUELIKE' : 'TRUCO ARGENTINO · ROGUELIKE';
@@ -83,36 +83,40 @@ function newRun(mode) {
 }
 function genMesa() {
   const names = shuffled(RIVALES);
-  const light = shuffled(MANAS.filter(m => !m.mode || m.mode === S.mode));
+  const target = RIVAL_TARGET(S.mode), tier = tierOf(S.mesa);
+  const light = shuffled(MANAS.filter(m => (!m.mode || m.mode === S.mode) && (MANA_DESDE[m.id] || 1) <= tier + 1));
+  const jefes = JEFES.filter(j => !j.mode || j.mode === S.mode);
   let boss;
   if (S.mesa === MESAS) boss = MANDINGA;
-  else { const pool = JEFES.filter(j => !S.usedBosses.includes(j.id)); boss = pick(pool.length ? pool : JEFES); S.usedBosses.push(boss.id); }
-  const target = RIVAL_TARGET_MESA[S.mesa], tier = tierOf(S.mesa);
-  // mesas 1-3: una maña liviana · 4-6: dos · 7-8: dos, y el jefe dos pesadas (Mandinga: la suya + una)
-  const heavy2 = pick(JEFES.filter(j => j.id !== boss.id));
+  else { const pool = jefes.filter(j => !S.usedBosses.includes(j.id)); boss = pick(pool.length ? pool : jefes); S.usedBosses.push(boss.id); }
+  // mesas 1-3: una maña liviana (el primer rival, ninguna) · 4-6: dos · 7-8: dos, y el jefe dos pesadas (Mandinga: la suya + una)
+  const heavy2 = pick(jefes.filter(j => j.id !== boss.id));
   let li = 0; const nextLight = () => light[li++ % light.length];
   S.rivals = TIPO_RIVAL.map((t, i) => {
     let manas;
-    if (i < 2) manas = tier === 0 ? [nextLight()] : [nextLight(), nextLight()];
+    if (i === 0 && S.mesa === 1) manas = [];
+    else if (i < 2) manas = tier === 0 ? [nextLight()] : [nextLight(), nextLight()];
     else if (boss.id === 'mandinga') manas = [boss, pick(light.filter(m => m.id !== 'pardero'))];
     else manas = tier === 0 ? [boss] : tier === 1 ? [boss, nextLight()] : [boss, heavy2];
     return { ...t, name: i === 2 ? boss.name : names[i], boss: i === 2, manas, mana: manas[0], target, tier };
   });
 }
 const R = () => S.rivals[S.idx];
+const PT = () => PLAYER_TARGET_MESA[S.mesa] || 15; // a cuánto jugás en esta mesa
 const manaHas = id => !!S.manas && S.manas.some(m => m.id === id || (m.id === 'mandinga' && id === 'pardero'));
-const manasHTML = manas => manas.map(m => `<b>${m.name}:</b> ${manaDesc(m)}`).join('<br>');
+const manasHTML = manas => manas.length ? manas.map(m => `<b>${m.name}:</b> ${manaDesc(m)}`).join('<br>') : '<b>Sin maña:</b> juega derecho.';
 const manaDesc = m => (S.mode === 'uy' && m.descUY) || m.desc;
-// comodines activos (La Bruja apaga los dos primeros) y El Imitador copia al de su derecha
-const activeJ = i => !(manaHas('bruja') && i < 2 && inGame);
+// comodines activos (La Bruja apaga el más caro) y El Imitador copia al de su derecha
+const brujaIdx = () => { let b = -1, c = -1; S.jokers.forEach((j, i) => { const k = COMODIN[j.id].cost; if (k > c) { c = k; b = i; } }); return b; };
+const activeJ = i => !(manaHas('bruja') && inGame && i === brujaIdx());
 function effDef(i) {
   const id = S.jokers[i].id;
   if (id !== 'imitador') return COMODIN[id];
   const nb = S.jokers[i + 1]; return nb && nb.id !== 'imitador' ? COMODIN[nb.id] : null;
 }
 function hasJ(id) { return S.jokers.some((j, i) => activeJ(i) && effDef(i) && effDef(i).id === id); }
-const aUno = () => S.playerPts === PLAYER_TARGET - 1 || S.rivalPts === S.rivalTarget - 1;
-const ctx = () => ({ aUno: aUno(), mano: S.mano, rivalPts: S.rivalPts, rivalTarget: S.rivalTarget, playerPts: S.playerPts, pTarget: PLAYER_TARGET, boss: S.mana && S.mana.id });
+const aUno = () => S.playerPts === PT() - 1 || S.rivalPts === S.rivalTarget - 1;
+const ctx = () => ({ aUno: aUno(), mano: S.mano, rivalPts: S.rivalPts, rivalTarget: S.rivalTarget, playerPts: S.playerPts, pTarget: PT(), boss: S.mana && S.mana.id });
 
 // ───────── utilidades de interfaz ─────────
 function popAt(el, text, cls = 'w') {
@@ -171,8 +175,8 @@ function renderSide() {
   $('rivName').textContent = r.name; $('rivType').textContent = r.label;
   const rr = $('rivalRule'); rr.style.display = 'block'; rr.innerHTML = manasHTML(r.manas);
   const tgt = inGame ? S.rivalTarget : r.target;
-  $('pPts').textContent = S.playerPts; $('rPts').textContent = S.rivalPts; $('rTgt').textContent = `juega a ${tgt}`;
-  $('pFos').innerHTML = ART.fosforos(Math.min(PLAYER_TARGET, S.playerPts), PLAYER_TARGET);
+  $('pPts').textContent = S.playerPts; $('rPts').textContent = S.rivalPts; $('rTgt').textContent = `juega a ${tgt}`; $('pTgt').textContent = `jugás a ${PT()}`;
+  $('pFos').innerHTML = ART.fosforos(Math.min(PT(), S.playerPts), PT());
   $('rFos').innerHTML = ART.fosforos(Math.min(tgt, S.rivalPts), tgt);
   document.querySelector('#partido .riv').classList.toggle('near', inGame && tgt - S.rivalPts <= 3);
   $('money').textContent = '$' + S.money; $('mesaLbl').textContent = `${S.mesa} / ${MESAS} · rival ${S.idx + 1}/3`;
@@ -195,8 +199,8 @@ function renderRack() {
     t.insertAdjacentHTML('beforeend', `<span class="ord">${i + 1}</span>`);
     J.appendChild(t);
   });
-  for (let i = S.jokers.length; i < 5; i++) { const e = document.createElement('div'); e.className = 'empty'; J.appendChild(e); }
-  $('jCount').textContent = `${S.jokers.length}/5`;
+  for (let i = S.jokers.length; i < 5; i++) { const e = document.createElement('div'); e.className = 'empty' + (i >= S.slots ? ' lock' : ''); if (i >= S.slots) e.innerHTML = ART.icon('lock'); J.appendChild(e); }
+  $('jCount').textContent = `${S.jokers.length}/${S.slots}`;
   const C = $('cabalas'); C.innerHTML = '';
   S.cabalas.forEach((id, i) => { const t = tileEl('c', id); t.onclick = e => { if (HOVER) return useCabalaClick(i); e.stopPropagation(); showInfo(t, CABALA[id].name, CABALA[id].desc, 'Usar', () => useCabalaClick(i)); }; C.appendChild(t); });
   for (let i = S.cabalas.length; i < 2; i++) { const e = document.createElement('div'); e.className = 'empty'; C.appendChild(e); }
@@ -241,7 +245,7 @@ function chooseReplace(id) {
   });
 }
 async function placeJoker(id) {
-  if (S.jokers.length < 5) { S.jokers.push({ id, v: 0 }); renderRack(); return S.jokers.length - 1; }
+  if (S.jokers.length < S.slots) { S.jokers.push({ id, v: 0 }); renderRack(); return S.jokers.length - 1; }
   const i = await chooseReplace(id);
   if (i >= 0) { const old = COMODIN[S.jokers[i].id].name; S.jokers[i] = { id, v: 0 }; renderRack(); popAt(document.querySelectorAll('#jokers .tile')[i], `Chau ${old}`, 'w'); }
   return i;
@@ -311,13 +315,13 @@ function setActions(list, prompt = '') {
   }
 }
 function canEnvido(w) {
-  if (H.envido.done || manaHas('abuela')) return false;
+  if (H.envido.done) return false;
   if (H.flor && H.flor[w] && !H.flor.done) return false;
   if (w === 'p' && hasJ('envidoeterno')) return !H.cur.p;
   return H.trick === 0 && !H.playedFirst[w] && H.truco.level === 0;
 }
 const maxTruco = w => w === 'p' && hasJ('trucoinfinito') ? 5 : 3;
-function canTruco(w) { const T = H.truco; if (T.level >= maxTruco(w)) return false; if (T.level > 0 && T.owner !== w) return false; if (w === 'p' && manaHas('mudo')) return false; return true; }
+function canTruco(w) { const T = H.truco; if (T.level >= maxTruco(w)) return false; if (T.level > 0 && T.owner !== w && !(w === 'p' && hasJ('trucoinfinito'))) return false; if (w === 'p' && manaHas('mudo')) return false; return true; }
 const envKinds = () => aUno() ? ['falta'] : ['envido', 'real', 'falta']; // a un punto de ganar sólo se puede falta envido
 const tocoLbl = k => ENV_NOMBRE[k];
 function playerTurn() {
@@ -329,7 +333,7 @@ function playerTurn() {
       if (L === 0 && hasJ('retrucador')) list.push(btn('¡Retruco de entrada!', 'tr', { type: 'truco', jump: 2 }));
     }
     if (canEnvido('p')) for (const k of envKinds()) list.push(btn(tocoLbl(k), 'en', { type: 'envido', kind: k }));
-    if (!hasJ('sinred')) list.push(btn('Me voy al mazo', 'gray', { type: 'mazo' }));
+    if (!hasJ('sinred') && !manaHas('comisario')) list.push(btn('Me voy al mazo', 'gray', { type: 'mazo' }));
     setActions(list);
   }).then(v => { handMode = 'locked'; setActions([]); renderHand(); return v; });
 }
@@ -349,6 +353,7 @@ function useCabalaClick(i) {
     renderHand(); return;
   }
   if (id === 'cinta') { H.seeAll = true; done('Ves sus cartas'); }
+  else if (id === 'contraflor') { S.contraflor = true; done('Contraflor lista'); }
   else if (id === 'vela') { const l = Math.min(1, S.rivalPts); S.rivalPts -= l; done(`Rival −${l}`); }
   else if (id === 'yerba') { const l = Math.min(2, S.rivalPts); S.rivalPts -= l; done(`Rival −${l}`); }
   else if (id === 'pata') {
@@ -378,7 +383,7 @@ function computePlayerTantos() {
     let fl = false, fv = 0;
     for (const s of subsets3(h)) if (tieneFlor(s, ms)) { fl = true; fv = Math.max(fv, valorFlor(s, ms)); }
     H.pFlorVal = fv + 3 * h.filter(c => c.enh === 'bendita').length;
-    if (H.flor) H.flor.p = fl;
+    if (H.flor) H.flor.p = fl && !manaHas('cura');
   }
 }
 function prepPlayerHand() {
@@ -399,14 +404,14 @@ function dealHand() {
   let muestra = S.mode === 'uy' ? deck.splice(0, 1)[0] : null;
   const muestra2 = S.mode === 'uy' && hasJ('doblemuestra') ? deck.splice(0, 1)[0] : null;
   let rHand;
-  if (manaHas('mandinga')) { const five = deck.splice(0, 5); rHand = five.sort((a, b) => power(b, muestra) - power(a, muestra)).slice(0, 3); }
+  if (manaHas('mandinga') || manaHas('tahur')) { const n = manaHas('mandinga') ? 5 : 4, some = deck.splice(0, n); rHand = some.sort((a, b) => power(b, muestra) - power(a, muestra)).slice(0, 3); }
   else rHand = deck.splice(0, 3);
   if (window.__force) { const f = window.__force; window.__force = null; pHand = f.p.map(([p, n]) => makeCard(p, n)); rHand = f.r.map(([p, n]) => makeCard(p, n)); if (f.m) muestra = makeCard(...f.m); }
   H = { pHand, rHand, rHand0: rHand.slice(), muestra, muestra2, res: [], tricks: [{}, {}, {}], trick: 0, cur: null,
     playedFirst: { p: false, r: false }, truco: { level: 0, owner: null, pCalled: false }, envido: { done: false, sung: false },
     ended: false, wonCards: [], seeAll: false, peek: null, rTried: {}, deck, oppPow: c => powerP(c) };
   H.cur = H.tricks[0];
-  H.flor = { p: false, r: S.mode === 'uy' && tieneFlor(rHand, muestra), sung: { p: false, r: false }, done: false };
+  H.flor = { p: false, r: S.mode === 'uy' && !manaHas('cura') && tieneFlor(rHand, muestra), sung: { p: false, r: false }, done: false };
   H.rFlor = H.flor.r;
   prepPlayerHand();
   H.rTanto = tanto(rHand, muestra) + (manaHas('tantero') ? 2 : 0);
@@ -422,7 +427,6 @@ async function playHand() {
   dealHand(); S.stats.hands++;
   setActions([]); renderAll(); setCuenta('', null); SND.card();
   await sleep(450);
-  if (manaHas('abuela')) H.envido.done = true;
   let leader = S.mano;
   for (let t = 0; t < 3; t++) {
     H.trick = t; H.cur = H.tricks[t]; renderBazas();
@@ -459,7 +463,7 @@ function aiFlorRespond(lvl, prev) {
   if (lvl === 1) { if (v >= 39 && r < .45) return 2; if (v < 29 && r < .05) return 2; if (v < 32 && r < .55) return 'noquiero'; return 'quiero'; }
   return v >= 36 || (v >= 32 && r < .5) ? 'quiero' : 'noquiero';
 }
-const faltaPts = () => Math.max(1, Math.min(PLAYER_TARGET - S.playerPts, S.rivalTarget - S.rivalPts));
+const faltaPts = () => Math.max(1, Math.min(PT() - S.playerPts, S.rivalTarget - S.rivalPts));
 async function florDuel() {
   const mano = S.mano; let lvl, by = mano, prevLvl = -1;
   if (mano === 'p') lvl = await ask(FLOR_N.map((n, i) => btn(n, i ? 'tr' : 'ok', i)), `Los dos tienen flor. Sos mano: ¿qué cantás? · tu flor: <b class=d>${florVals().p}</b>`);
@@ -469,7 +473,7 @@ async function florDuel() {
     const resp = other(by); let ans;
     const opts = lvl === 0 ? [0, 1, 2] : lvl === 1 ? ['quiero', 'noquiero', 2] : ['quiero', 'noquiero'];
     const nqPts = lvl === 1 ? 3 : prevLvl === 1 ? 5 : 3; // si no quiere, el que cantó se lleva lo anterior
-    if (resp === 'r') { await sleep(400); ans = aiFlorRespond(lvl, prevLvl); if (ans === 'noquiero' && S.playerPts + nqPts >= PLAYER_TARGET) ans = 'quiero'; }
+    if (resp === 'r') { await sleep(400); ans = aiFlorRespond(lvl, prevLvl); if (ans === 'noquiero' && S.playerPts + nqPts >= PT()) ans = 'quiero'; }
     else ans = await ask(opts.map(o => o === 'quiero' ? btn('Quiero', 'ok', 'quiero') : o === 'noquiero' ? btn('No quiero', 'no', 'noquiero') : btn(FLOR_N[o], o ? 'tr' : 'ok', o)), `El rival cantó <b style="color:#ff8ab0">${FLOR_N[lvl]}</b> · tu flor: <b class=d>${florVals().p}</b>`);
     if (lvl === 0 && ans === 0) { say(resp, '¡La mía flor!'); H.florDeferred = true; await sleep(800); return; }
     if (ans === 'quiero') { say(resp, '¡Quiero!'); await sleep(700); await resolveFlor(lvl === 1 ? 5 : faltaPts()); return; }
@@ -499,7 +503,7 @@ async function turn(who) {
     if (who === 'r') {
       await sleep(450);
       if (canEnvido('r')) { const k = AI.wantEnvido(H, ctx()); if (k) { await envidoCall('r', k); if (S.roundOver) return; } }
-      if (canTruco('r') && !H.rTried[H.trick]) { H.rTried[H.trick] = 1; if (AI.wantTruco(H, ctx())) { await trucoCall('r'); if (H.ended || S.roundOver) return; } }
+      if (canTruco('r') && !H.rTried[H.trick]) { H.rTried[H.trick] = 1; if (AI.wantTruco(H, ctx())) { await trucoCall('r', manaHas('mudo') && H.truco.level === 0 ? 2 : 1); if (H.ended || S.roundOver) return; } }
       if (H.truco.level > 0 && AI.hopeless(H) && Math.random() < .85) {
         say('r', 'Me voy al mazo'); H.ended = true; await sleep(700);
         const pts = trucoPts(H.truco.level) + (H.trick === 0 && !H.envido.done && !H.playedFirst.p ? 1 : 0);
@@ -522,13 +526,14 @@ async function trucoCall(caller, jump = 1) {
   while (true) {
     const resp = other(by);
     if (florPend(resp)) { await singFlor(resp); if (S.roundOver) return; }
-    const envPrimero = lvl === 1 && H.truco.level === 0 && !H.envido.done && H.trick === 0 && !H.playedFirst[resp] && !manaHas('abuela');
+    const envPrimero = lvl === 1 && H.truco.level === 0 && !H.envido.done && H.trick === 0 && !H.playedFirst[resp];
     let ans;
     if (resp === 'r') {
       if (envPrimero) { const k = AI.wantEnvido(H, ctx()); if (k) { say('r', '¡El envido está primero!'); await sleep(900); await envidoCall('r', k); if (S.roundOver) return; } }
-      await sleep(400); ans = manaHas('cuentero') ? (AI.estimate(H) > .8 && lvl < 3 ? 'raise' : 'quiero') : AI.respondTruco(H, ctx(), lvl);
+      await sleep(400); ans = AI.respondTruco(H, ctx(), lvl);
+      if (ans === 'quiero' && by === 'p' && hasJ('poker') && Math.random() < 1 / 3) ans = 'noquiero'; // Cara de Póker
       if (ans === 'raise' && lvl >= 3) ans = 'quiero';
-      if (ans === 'noquiero' && S.playerPts + trucoNoQuerido(lvl) >= PLAYER_TARGET) ans = 'quiero'; // rechazar sería perder el partido
+      if (ans === 'noquiero' && S.playerPts + trucoNoQuerido(lvl) >= PT()) ans = 'quiero'; // rechazar sería perder el partido
     } else {
       ans = await askTruco(lvl, envPrimero);
       if (ans.envido) { say('p', '¡El envido está primero!'); await sleep(700); await envidoCall('p', ans.envido); if (S.roundOver) return; ans = await askTruco(lvl, false); }
@@ -558,7 +563,7 @@ async function envidoCall(caller, kind) {
     if (resp === 'r') {
       await sleep(300); ans = AI.respondEnvido(H, ctx(), chain);
       // si decir "no quiero" te da los puntos para ganar el partido, el rival está obligado a querer
-      if (ans === 'noquiero' && S.playerPts + envidoNoQuerido(chain) >= PLAYER_TARGET) ans = 'quiero';
+      if (ans === 'noquiero' && S.playerPts + envidoNoQuerido(chain) >= PT()) ans = 'quiero';
     }
     else {
       const list = [btn('Quiero', 'ok', 'quiero'), btn('No quiero', 'no', 'noquiero')];
@@ -576,7 +581,7 @@ async function resolveEnvido(chain) {
   const o = other(m); const ow = tv[o] > tv[m];
   say(o, ow ? `${tv[o]} son mejores` : 'Son buenas'); await sleep(900);
   const w = ow ? o : m;
-  const pts = envidoQuerido(chain, faltaPts());
+  const pts = envidoQuerido(chain, faltaPts()) * (manaHas('abuela') ? 2 : 1);
   const type = chain.includes('falta') ? 'falta' : chain.includes('real') ? 'real' : 'envido';
   if (w === 'p') S.stats.envidos++;
   await award(w, pts, type);
@@ -585,10 +590,14 @@ async function resolveEnvido(chain) {
 // ───────── puntos: lo que suma cada uno, con comodines y mañas ─────────
 async function award(w, pts, type, opt = {}) {
   busy = true;
+  if (w === 'r' && type === 'flor') {
+    if (S.contraflor) { S.contraflor = false; pts = 0; popAt($('rivalRule'), 'Contraflor: su flor no vale', 'g'); }
+    else if (hasJ('mataflor') && H.pHand0.some(isPieza)) { pts = Math.min(pts, 1); popAt($('rivalRule'), 'Mata Flor: vale 1', 'g'); }
+  }
   const handLost = w === 'r' && (type === 'hand' || type === 'mazo' || (type === 'noquiero' && opt.rejected === 'truco'));
   const handWon = w === 'p' && (type === 'hand' || type === 'mazo' || (type === 'noquiero' && opt.rejected === 'truco'));
   const cantoQuerido = w === 'p' && ((type === 'hand' && H.truco.querido) || ['envido', 'real', 'falta'].includes(type) || (type === 'flor' && H.flor && H.flor.r));
-  if (cantoQuerido) S.jokers.forEach(j => { if (j.id === 'payador') j.v++; });
+  if (cantoQuerido) S.jokers.forEach(j => { if (j.id === 'payador' || (j.id === 'novato' && j.v < 4)) j.v++; });
   if (handLost) { for (const j of S.jokers) if (j.id === 'manocaliente') j.v = 0; }
   if (handWon) await fireHook('manoGanada');
   if (w === 'r') await scoreRival(pts, type, opt); else await scorePlayer(pts, type, opt);
@@ -596,9 +605,12 @@ async function award(w, pts, type, opt = {}) {
 }
 async function scoreRival(pts, type, opt) {
   let total = pts; const name = type === 'hand' ? EV_NOMBRE[HAND_EVS[H.truco.level]] : EV_NOMBRE[type] || 'Punto';
+  if (ENV_EVS.includes(type) && hasJ('cantor')) { total = Math.max(0, total - 1); popAt($('cuenta'), 'El Cantor −1', 'g'); }
   setCuenta(`Rival · ${name}`, total, true); await sleep(450);
   const manaPop = (n, why) => { total += n; setCuenta(`Rival · ${name}`, total, true); popAt($('rivalRule'), `${why} +${n}`, 'm'); };
-  if (type === 'hand' && H.truco.querido && (manaHas('griton') || manaHas('cuentero'))) { manaPop(1, manaHas('griton') ? 'Gritón' : 'El Cuentero'); await sleep(450); }
+  if (type === 'hand' && H.truco.querido && manaHas('griton')) { manaPop(1, 'Gritón'); await sleep(450); }
+  if (type === 'noquiero' && opt.rejected === 'truco' && manaHas('cuentero')) { manaPop(1, 'El Cuentero'); await sleep(450); }
+  if (type === 'noquiero' && opt.rejected && manaHas('comisario')) { manaPop(1, 'El Comisario'); await sleep(450); }
   if (type === 'noquiero' && opt.rejected && manaHas('cobrador')) { manaPop(1, 'Cobrador'); await sleep(450); }
   if (type === 'hand' && H.truco.querido) {
     const tiles = document.querySelectorAll('#jokers .tile');
@@ -647,7 +659,7 @@ async function scorePlayer(pts, type, opt) {
     }
   }
   S.playerPts += total; S.stats.puntos += total; renderSide(); popAt($('pFos'), `+${total}`, 'g'); SND.cash();
-  if (S.playerPts >= PLAYER_TARGET) S.roundOver = 'win';
+  if (S.playerPts >= PT()) S.roundOver = 'win';
   await sleep(700); setCuenta('', null);
 }
 async function fireHook(name) {
@@ -668,12 +680,12 @@ async function fireHook(name) {
 async function playRound() {
   const r = R();
   S.mana = r.mana; S.manas = r.manas; S.rivalTarget = r.target; S.playerPts = 0; S.roundOver = null;
-  S.rivalPts = (manaHas('ventaja') ? 2 : 0) + (manaHas('patron') ? 4 : 0) + (manaHas('tahur') ? 1 : 0) + (hasJ('fiado') ? 3 : 0);
+  S.rivalPts = (manaHas('ventaja') ? 2 : 0) + (manaHas('patron') ? 4 : 0) + (hasJ('fiado') ? 3 : 0); S.contraflor = false;
   S.playerPts = hasJ('pacto') ? 3 : 0;
   for (const j of S.jokers) if (j.id === 'manocaliente') j.v = 0;
   if (manaHas('mandinga')) { await mandingaIntro(); document.body.classList.add('mandinga'); requestAnimationFrame(alignMg); }
   S.mano = manaHas('tahur') ? 'r' : Math.random() < .5 ? 'p' : 'r';
-  AI.newRival(r.tier || 0);
+  AI.newRival(r.tier || 0, { bluff: manaHas('cuentero') ? 2 : 1 });
   inGame = true; H = null; renderAll(); setCuenta('', null);
   while (!S.roundOver) {
     await playHand();
@@ -715,7 +727,7 @@ const show = id => $(id).classList.add('show'), hide = id => $(id).classList.rem
 function once(el) { return new Promise(r => { el.onclick = () => { audio(); r(); }; }); }
 async function showMesa() {
   $('mesaTitle').textContent = S.mesa === MESAS ? `Mesa ${S.mesa} · la última` : `Mesa ${S.mesa}`;
-  $('mesaSub').textContent = `Ganá el partido: vos jugás a ${PLAYER_TARGET}, ellos a ${RIVAL_TARGET_MESA[S.mesa]}. Cada uno tiene su maña.`;
+  $('mesaSub').textContent = `Ganá el partido: vos jugás a ${PT()}, ellos a ${RIVAL_TARGET(S.mode)}. La meta sube en cada mesa.`;
   const row = $('mesaRow'); row.innerHTML = '';
   S.rivals.forEach((rv, i) => {
     const d = document.createElement('div'); d.className = 'rv' + (i === S.idx ? ' cur' : i < S.idx ? ' done' : '');
@@ -729,11 +741,11 @@ async function showMesa() {
 async function showWin() {
   const r = R();
   const left = Math.floor(Math.max(0, S.rivalTarget - S.rivalPts) / 2), interest = Math.min(5, Math.floor(S.money / 5)), tac = manaHas('tacano') ? 2 : 0;
-  const mate = S.jokers.filter(j => j.id === 'matecocido').length;
-  const tot = Math.max(0, r.pay + left + interest - tac + mate);
+  const mate = S.jokers.filter(j => j.id === 'matecocido').length, extra = Math.floor(Math.max(0, S.playerPts - PT()) / 3);
+  const tot = Math.max(0, r.pay + left + interest - tac + mate + extra);
   $('winTitle').textContent = r.boss ? `¡Le ganaste a ${r.name}!` : '¡Ganaste el partido!';
   $('winSum').innerHTML = `<span>Premio por ${r.label.toLowerCase()}</span><b>$${r.pay}</b><span>Puntos que le faltaron al rival (1 cada 2)</span><b>$${left}</b>
-    <span>Interés (1 cada $5, máx 5)</span><b>$${interest}</b>${tac ? `<span>Tacaño</span><b>−$${tac}</b>` : ''}${mate ? `<span>Mate Cocido</span><b>$${mate}</b>` : ''}<span style="border-top:1px solid #5a4a3a;padding-top:6px">Total</span><b style="border-top:1px solid #5a4a3a;padding-top:6px">$${tot}</b>`;
+    <span>Interés (1 cada $5, máx 5)</span><b>$${interest}</b>${tac ? `<span>Tacaño</span><b>−$${tac}</b>` : ''}${mate ? `<span>Mate Cocido</span><b>$${mate}</b>` : ''}${extra ? `<span>Puntos de más (1 cada 3)</span><b>$${extra}</b>` : ''}<span style="border-top:1px solid #5a4a3a;padding-top:6px">Total</span><b style="border-top:1px solid #5a4a3a;padding-top:6px">$${tot}</b>`;
   show('winOv'); await once($('btnCash')); hide('winOv');
   S.money += tot; SND.cash(); renderSide();
 }
@@ -753,7 +765,7 @@ function rollJokers(n) {
 const coplaPool = () => COPLAS.filter(c => !c.mode || c.mode === S.mode).map(c => c.id);
 function rollItems(n) {
   const out = [];
-  for (let i = 0; i < n; i++) out.push(Math.random() < .55 ? { kind: 'c', id: pick(CABALAS).id, cost: 3 } : { kind: 'k', id: pick(coplaPool()) });
+  for (let i = 0; i < n; i++) out.push(Math.random() < .55 ? { kind: 'c', id: pick(CABALAS.filter(c => !c.mode || c.mode === S.mode)).id, cost: 3 } : { kind: 'k', id: pick(coplaPool()) });
   return out;
 }
 const SOBRES = [
@@ -774,6 +786,7 @@ function shopItem(kind, id, price, desc, onBuy, disabledReason, label) {
 }
 // cada copla que juntás encarece la siguiente: $4, $6, $8…
 const coplaCost = () => 4 + 2 * (S.coplasBought || 0);
+const SILLA_COST = { 3: 8, 4: 12 };
 function giveCopla(id, el) { S.coplas[id] = (S.coplas[id] || 0) + 1; S.coplasBought = (S.coplasBought || 0) + 1; popAt(el, `¡${COPLA[id].name}: +${S.coplas[id]}!`, 'g'); }
 function coplaDesc(id) { return `${COPLA[id].desc} <i>(Tenés +${S.coplas[id] || 0}.)</i>`; }
 function renderShop() {
@@ -785,7 +798,7 @@ function renderShop() {
     J.appendChild(shopItem('j', id, def.cost, jokerDesc(def), async b => {
       const slot = await placeJoker(id); if (slot < 0) return;
       S.money -= def.cost; shop.j[i] = null; SND.cash(); popAt(b, '¡Tuyo!', 'g'); refreshShop();
-    }, null, S.jokers.length >= 5 ? 'Reemplazar' : null));
+    }, null, S.jokers.length >= S.slots ? 'Reemplazar' : null));
   });
   const C = $('shopC'); C.innerHTML = '';
   shop.c.forEach((o, i) => {
@@ -798,6 +811,13 @@ function renderShop() {
       refreshShop();
     }, isC && S.cabalas.length >= 2 ? 'Sin lugar' : null));
   });
+  if (S.slots < 5) { // silla: un lugar más para comodines
+    const cost = SILLA_COST[S.slots], it = document.createElement('div'); it.className = 'item';
+    it.innerHTML = `<div class="price">$${cost}</div><div class="tile silla">${ART.icon('chair')}<div class="tn">Silla</div></div><div class="d">Un lugar más para comodines (${S.slots + 1}/5).</div>`;
+    const b = document.createElement('button'); b.className = 'buy'; b.textContent = 'Comprar'; b.disabled = S.money < cost;
+    b.onclick = e => { e.stopPropagation(); if (S.money < cost) return; S.money -= cost; S.slots++; SND.cash(); popAt(b, '¡Silla nueva!', 'g'); refreshShop(); };
+    it.appendChild(b); C.appendChild(it);
+  }
   const P = $('shopP'); P.innerHTML = '';
   shop.p.forEach((pid, i) => {
     const it = document.createElement('div'); it.className = 'item' + (pid ? '' : ' sold');
@@ -818,14 +838,14 @@ function openPack(sb) {
   const close = () => { $('packOpen').classList.remove('on'); box.innerHTML = ''; refreshShop(); };
   let choices = [];
   if (sb.kind === 'j') choices = rollJokers(sb.n).map(id => ({ kind: 'j', id }));
-  else if (sb.kind === 'c') choices = shuffled(CABALAS).slice(0, sb.n).map(c => ({ kind: 'c', id: c.id }));
+  else if (sb.kind === 'c') choices = shuffled(CABALAS.filter(c => !c.mode || c.mode === S.mode)).slice(0, sb.n).map(c => ({ kind: 'c', id: c.id }));
   else choices = shuffled(coplaPool()).slice(0, sb.n).map(id => ({ kind: 'k', id }));
   for (const o of choices) {
     let desc, full = null, take;
     if (o.kind === 'j') { desc = jokerDesc(COMODIN[o.id]); take = async () => placeJoker(o.id); }
     else if (o.kind === 'c') { desc = CABALA[o.id].desc; full = S.cabalas.length >= 2 ? 'Sin lugar' : null; take = () => S.cabalas.push(o.id); }
     else { desc = coplaDesc(o.id); take = b => giveCopla(o.id, b); }
-    box.appendChild(shopItem(o.kind, o.id, null, desc, async b => { if (o.kind === 'j' && S.jokers.length >= 5) $('packOpen').classList.remove('on'); const ok = await take(b); if (ok === -1) { $('packOpen').classList.add('on'); return; } SND.win(); setTimeout(close, 350); }, full));
+    box.appendChild(shopItem(o.kind, o.id, null, desc, async b => { if (o.kind === 'j' && S.jokers.length >= S.slots) $('packOpen').classList.remove('on'); const ok = await take(b); if (ok === -1) { $('packOpen').classList.add('on'); return; } SND.win(); setTimeout(close, 350); }, full));
   }
   $('packSkip').onclick = close;
   $('packOpen').classList.add('on'); SND.card();
@@ -877,7 +897,7 @@ $('vicMenu').onclick = () => { hide('victoryOv'); show('menu'); document.body.cl
 function showOver(victory) {
   let best = 0; try { best = +localStorage.getItem('balatruco_best_' + S.mode) || 0; const reach = victory ? MESAS + 1 : S.mesa; if (reach > best) localStorage.setItem('balatruco_best_' + S.mode, reach); best = Math.max(best, reach); } catch (e) {}
   $('overTitle').textContent = victory ? '¡Le ganaste a Mandinga!' : `${R().name} te ganó el partido`;
-  $('overSub').textContent = victory ? 'Te sentaste con el Diablo y le ganaste al truco.' : `Llegó a ${S.rivalTarget} antes que vos a ${PLAYER_TARGET}.`;
+  $('overSub').textContent = victory ? 'Te sentaste con el Diablo y le ganaste al truco.' : `Llegó a ${S.rivalTarget} antes que vos a ${PT()}.`;
   $('overSum').innerHTML = `<span>Mesa alcanzada</span><b>${Math.min(S.mesa, MESAS)} / ${MESAS}</b><span>Manos jugadas</span><b>${S.stats.hands}</b>
     <span>Trucos ganados</span><b>${S.stats.trucos}</b><span>Envidos ganados</span><b>${S.stats.envidos}</b><span>Puntos hechos</span><b>${S.stats.puntos}</b>`;
   show('overOv');

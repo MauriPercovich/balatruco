@@ -59,8 +59,8 @@ const AI = (() => {
   // El escalón de la mesa decide cuánto se equivoca: novato (1-3), baqueano (4-6), tahúr (7-8).
   // Sólo con cartas muy buenas no duda.
   let P = { env: 0, tru: 0, bluff: 1, k: 1, tier: 0 };
-  function newRival(tier = 0) {
-    P = { env: (r() * 4 - 2), tru: (r() * .12 - .06), bluff: (.5 + r() * 1.1) * [1, 1.1, 1.25][tier], k: [1.5, 1, .6][tier], tier };
+  function newRival(tier = 0, opts = {}) {
+    P = { env: (r() * 4 - 2), tru: (r() * .12 - .06), bluff: (.5 + r() * 1.1) * [1, 1.1, 1.25][tier] * (opts.bluff || 1), k: [1.5, 1, .6][tier], tier };
   }
   const jit = k => (r() + r() + r() - 1.5) * k * P.k;
   const onlyFalta = (S, list) => S.aUno ? list.filter(x => x === 'falta') : list;
@@ -88,17 +88,18 @@ const AI = (() => {
     if (e0 > .88) return canRaise && r() < .7 ? 'raise' : 'quiero'; // cartas muy buenas: no duda
     let e = e0;
     // miedo al canto del jugador: menos miedo si ya lo agarró mintiendo o si tiró cartas flojas
-    const fear = .15 * (1 - 1.8 * susp()) - (playerShowedWeak(H) ? .06 : 0);
+    const fear = .07 * (1 - 1.8 * susp()) - (playerShowedWeak(H) ? .05 : 0);
     e -= Math.max(-.06, fear);
     const desperate = S.playerPts >= S.pTarget - 3 ? .06 : 0;
     // revirar con buenas cartas (bastante más seguido que antes)
     if (canRaise && e > .72 && r() < .7) return 'raise';
     if (canRaise && e > .6 && r() < .3) return 'raise';
     // sin chances reales no quiere: si quiere mentir, revira (sólo si el farol es creíble)
-    if (e0 < .15) return canRaise && credible(H) && r() < (.05 + susp() * .1) * P.bluff ? 'raise' : 'noquiero';
-    if (canRaise && e < .3 && credible(H) && r() < (.04 + susp() * .08) * P.bluff) return 'raise'; // contra-farol
-    const thr = [0, .40, .47, .55, .6, .65][newLvl] - desperate + P.tru + jit(.05);
-    return r() < sig((e - thr) / .09) ? 'quiero' : 'noquiero';
+    if (e0 < .1) return canRaise && credible(H) && r() < (.05 + susp() * .1) * P.bluff ? 'raise' : 'noquiero';
+    if (canRaise && e < .25 && credible(H) && r() < (.04 + susp() * .08) * P.bluff) return 'raise'; // contra-farol
+    // v3: rechazar te cuesta puntos seguros, así que conviene querer con bastante menos de la mitad de chances
+    const thr = [0, .30, .22, .17, .15, .13][newLvl] - desperate + P.tru + jit(.05);
+    return r() < sig((e - thr) / .07) ? 'quiero' : 'noquiero';
   }
   // en el uruguayo (con muestra) los tantos son más altos: las piezas valen 27 a 30
   const off = H => H.muestra ? 4 : 0;
@@ -126,7 +127,8 @@ const AI = (() => {
     if (t >= 31 && raises.length && r() < .7) return raises.includes('real') && r() < .55 ? 'real' : raises.includes('falta') && t >= 32 ? 'falta' : raises[0];
     if (t >= 29 && raises.length && r() < .35) return raises.includes('real') ? 'real' : raises[0];
     if (t < 22 && raises.length && r() < .04 * P.bluff) return raises[0]; // farol
-    let need = { envido: 26, real: 28, falta: 30 }[last] + (chain.length > 1 ? 1 : 0) + (S.mano === 'r' ? -.5 : .5);
+    if (S.boss === 'abuela') return t >= 27 ? 'quiero' : 'noquiero'; // La Abuela: con 27 o más siempre quiere
+    let need = { envido: 24, real: 26, falta: 28 }[last] + (chain.length > 1 ? 1 : 0) + (S.mano === 'r' ? -.5 : .5);
     need -= (envSusp() - .2) * 6; // si el jugador miente seguido, le cree menos
     need += P.env + jit(1.8);
     if (t >= need + 5 || t >= 32) return 'quiero'; // muy bueno: no duda
