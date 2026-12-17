@@ -92,6 +92,8 @@ function genMesa() {
   // mesas 1-3: una maña liviana (el primer rival, ninguna) · 4-6: dos · 7-8: dos, y el jefe dos pesadas (Mandinga: la suya + una)
   const heavy2 = pick(jefes.filter(j => j.id !== boss.id));
   let li = 0; const nextLight = () => light[li++ % light.length];
+  const bol = BOLICHES.filter(b => !b.mode || b.mode === S.mode);
+  S.boliche = S.mesa >= 2 && S.mesa < MESAS && Math.random() < .6 ? pick(bol) : null;
   S.rivals = TIPO_RIVAL.map((t, i) => {
     let manas;
     if (i === 0 && S.mesa === 1) manas = [];
@@ -105,10 +107,11 @@ const R = () => S.rivals[S.idx];
 const PT = () => PLAYER_TARGET_MESA[S.mesa] || 15; // a cuánto jugás en esta mesa
 const manaHas = id => !!S.manas && S.manas.some(m => m.id === id || (m.id === 'mandinga' && id === 'pardero'));
 const manasHTML = manas => manas.length ? manas.map(m => `<b>${m.name}:</b> ${manaDesc(m)}`).join('<br>') : '<b>Sin maña:</b> juega derecho.';
+const bolicheHTML = () => S.boliche ? `<br><b style="color:var(--gold)">${S.boliche.name}:</b> ${S.boliche.desc}` : '';
 const manaDesc = m => (S.mode === 'uy' && m.descUY) || m.desc;
 // comodines activos (La Bruja apaga el más caro) y El Imitador copia al de su derecha
-const brujaIdx = () => { let b = -1, c = -1; S.jokers.forEach((j, i) => { const k = COMODIN[j.id].cost; if (k > c) { c = k; b = i; } }); return b; };
-const activeJ = i => !(manaHas('bruja') && inGame && i === brujaIdx());
+const brujaOff = () => S.jokers.map((j, i) => [COMODIN[j.id].cost, i]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]);
+const activeJ = i => !(manaHas('bruja') && inGame && brujaOff().includes(i));
 function effDef(i) {
   const id = S.jokers[i].id;
   if (id !== 'imitador') return COMODIN[id];
@@ -173,7 +176,7 @@ function renderSide() {
   const r = R();
   $('rivPor').innerHTML = ART.portrait(r.name, r.boss);
   $('rivName').textContent = r.name; $('rivType').textContent = r.label;
-  const rr = $('rivalRule'); rr.style.display = 'block'; rr.innerHTML = manasHTML(r.manas);
+  const rr = $('rivalRule'); rr.style.display = 'block'; rr.innerHTML = manasHTML(r.manas) + bolicheHTML();
   const tgt = inGame ? S.rivalTarget : r.target;
   $('pPts').textContent = S.playerPts; $('rPts').textContent = S.rivalPts; $('rTgt').textContent = `juega a ${tgt}`; $('pTgt').textContent = `jugás a ${PT()}`;
   $('pFos').innerHTML = ART.fosforos(Math.min(PT(), S.playerPts), PT());
@@ -288,7 +291,7 @@ function renderHand() {
   E.classList.toggle('locked', handMode !== 'turn' && !targeting);
   if (!H) { $('tantoLbl').innerHTML = ''; return; }
   H.pHand.forEach((c, i) => {
-    const el = cardEl(c, { cls: 'in', mine: true }); el.style.transform = `rotate(${(i - (H.pHand.length - 1) / 2) * 4}deg)`;
+    const el = H.blind ? backEl() : cardEl(c, { cls: 'in', mine: true }); el.style.transform = `rotate(${(i - (H.pHand.length - 1) / 2) * 4}deg)`;
     if (targeting) el.classList.add('tgt');
     el.onclick = () => {
       if (targeting) { const t = targeting; targeting = null; t(c); return; }
@@ -298,7 +301,7 @@ function renderHand() {
   });
   let lbl = `Tu tanto: <b>${H.pTanto}</b>`;
   if (H.flor && H.flor.p) lbl += ` · <b>¡Tenés flor! (${H.pFlorVal})</b>`;
-  $('tantoLbl').innerHTML = lbl;
+  $('tantoLbl').innerHTML = H.blind ? '' : lbl;
 }
 function renderAll() { renderSide(); renderRack(); renderRival(); renderBazas(); renderHand(); }
 
@@ -326,18 +329,20 @@ const envKinds = () => aUno() ? ['falta'] : ['envido', 'real', 'falta']; // a un
 const tocoLbl = k => ENV_NOMBRE[k];
 function playerTurn() {
   return new Promise(res => {
-    pending = res; handMode = 'turn'; renderHand();
+    pending = res; handMode = H.blind ? 'locked' : 'turn'; renderHand();
     const L = H.truco.level; const list = [];
+    if (H.blind) { setActions([btn(S.mode === 'uy' ? '¡Grito truco a ciegas!' : '¡Truco a ciegas!', 'tr', { type: 'ciegas' }), btn('Ver mis cartas', 'gray', { type: 'ver' })]); return; }
     if (canTruco('p')) {
       list.push(btn('¡' + TRUCO_NOMBRE[L + 1] + '!', 'tr', { type: 'truco', jump: 1 }));
       if (L === 0 && hasJ('retrucador')) list.push(btn('¡Retruco de entrada!', 'tr', { type: 'truco', jump: 2 }));
     }
     if (canEnvido('p')) for (const k of envKinds()) list.push(btn(tocoLbl(k), 'en', { type: 'envido', kind: k }));
+    if (hasJ('cambiazo') && !S.cambiazo && H.trick >= 1 && H.pHand.length && H.deck.length) list.push(btn('Cambiazo', 'gray', { type: 'cambiazo' }));
     if (!hasJ('sinred') && !manaHas('comisario')) list.push(btn('Me voy al mazo', 'gray', { type: 'mazo' }));
     setActions(list);
   }).then(v => { handMode = 'locked'; setActions([]); renderHand(); return v; });
 }
-function ask(list, prompt) { return new Promise(res => { pending = res; setActions(list, prompt); }); }
+function ask(list, prompt) { if (H && H.blind) { H.blind = false; renderHand(); } return new Promise(res => { pending = res; setActions(list, prompt); }); }
 
 // ───────── cábalas ─────────
 function useCabalaClick(i) {
@@ -354,6 +359,7 @@ function useCabalaClick(i) {
   }
   if (id === 'cinta') { H.seeAll = true; done('Ves sus cartas'); }
   else if (id === 'contraflor') { S.contraflor = true; done('Contraflor lista'); }
+  else if (id === 'doblenada') { S.dobleNada = true; done('Doble o Nada'); }
   else if (id === 'vela') { const l = Math.min(1, S.rivalPts); S.rivalPts -= l; done(`Rival −${l}`); }
   else if (id === 'yerba') { const l = Math.min(2, S.rivalPts); S.rivalPts -= l; done(`Rival −${l}`); }
   else if (id === 'pata') {
@@ -398,7 +404,7 @@ function prepPlayerHand() {
 // ───────── mano de truco ─────────
 function dealHand() {
   // un solo mazo de 40: cada carta existe una vez. Tus mejoras se aplican sólo a tus cartas.
-  const deck = shuffled(makeDeck());
+  const deck = shuffled(makeDeck().filter(c => !(hasJ('mazocorto') && (c.n === 4 || c.n === 5))));
   if (hasJ('cartabrava')) { const i = deck.findIndex(c => c.p === 'espada' && c.n === 1); deck.unshift(deck.splice(i, 1)[0]); }
   let pHand = deck.splice(0, hasJ('mangalarga') ? 4 : 3);
   let muestra = S.mode === 'uy' ? deck.splice(0, 1)[0] : null;
@@ -417,6 +423,7 @@ function dealHand() {
   H.rTanto = tanto(rHand, muestra) + (manaHas('tantero') ? 2 : 0);
   if (hasJ('manga')) H.peek = pick(rHand);
   if (hasJ('ojodiablo')) H.seeAll = true;
+  H.blind = hasJ('ciegas') && S.mano === 'p';
 }
 function playCard(who, c) {
   const hand = who === 'p' ? H.pHand : H.rHand; hand.splice(hand.indexOf(c), 1);
@@ -437,7 +444,9 @@ async function playHand() {
     H.cur.res = r; H.res.push(r); await sleep(350); renderBazas();
     const pc = H.cur.p;
     if (pc.enh === 'vidrio' && Math.random() < 1 / 3) { delete S.enh[ckey(pc)]; pc.enh = null; await sleep(200); renderBazas(); popAt(document.querySelector(`#bazas [data-uid="${pc.uid}"]`), '¡Se rompió el vidrio!', 'w'); await sleep(500); }
-    if (r === 'p') { H.wonCards.push(pc); if (t === 0) await fireHook('primeraGanada'); }
+    if (r === 'p') { H.wonCards.push(pc); if (t === 0) await fireHook('primeraGanada');
+      if (isMata(pc, H.muestra)) S.jokers.forEach(j => { if (j.id === 'coleccionista' && j.v < 4) j.v++; });
+      if (t === 0 && hasJ('sena') && H.rHand.length) { H.peek = H.rHand.slice().sort((x, y) => powerR(y) - powerR(x))[0]; renderRival(); popAt($('rHand'), 'La Seña', 'g'); } }
     const w = handWinner(H.res, S.mano);
     if (w) { await sleep(500); await award(w, trucoPts(H.truco.level), 'hand'); return; }
     if (r !== 't') leader = r;
@@ -516,6 +525,13 @@ async function turn(who) {
     if (a.type === 'play') { playCard('p', a.card); return; }
     if (a.type === 'mazo') { say('p', 'Me voy al mazo'); H.ended = true; const pts = (H.truco.level ? trucoPts(H.truco.level) : 1) + (H.trick === 0 && !H.envido.done && !H.playedFirst.r ? 1 : 0); await sleep(600); await award('r', pts, 'mazo'); return; }
     if (a.type === 'truco') { await trucoCall('p', a.jump); continue; }
+    if (a.type === 'ver') { H.blind = false; renderHand(); continue; }
+    if (a.type === 'ciegas') { H.blind = false; H.ciegas = true; renderHand(); await trucoCall('p', 1); continue; }
+    if (a.type === 'cambiazo') {
+      S.cambiazo = true; const low = H.pHand.slice().sort((x, y) => powerP(x) - powerP(y))[0], nc = H.deck.shift();
+      if (S.enh[ckey(nc)]) nc.enh = S.enh[ckey(nc)];
+      H.pHand[H.pHand.indexOf(low)] = nc; SND.card(); renderHand(); popAt($('hand'), 'Cambiazo', 'g'); continue;
+    }
     if (a.type === 'envido') { await envidoCall('p', a.kind); continue; }
   }
 }
@@ -581,7 +597,7 @@ async function resolveEnvido(chain) {
   const o = other(m); const ow = tv[o] > tv[m];
   say(o, ow ? `${tv[o]} son mejores` : 'Son buenas'); await sleep(900);
   const w = ow ? o : m;
-  const pts = envidoQuerido(chain, faltaPts()) * (manaHas('abuela') ? 2 : 1);
+  const pts = envidoQuerido(chain, faltaPts()) * (manaHas('abuela') ? 2 : 1) * (manaHas('cura') && w === 'r' ? 2 : 1);
   const type = chain.includes('falta') ? 'falta' : chain.includes('real') ? 'real' : 'envido';
   if (w === 'p') S.stats.envidos++;
   await award(w, pts, type);
@@ -590,6 +606,13 @@ async function resolveEnvido(chain) {
 // ───────── puntos: lo que suma cada uno, con comodines y mañas ─────────
 async function award(w, pts, type, opt = {}) {
   busy = true;
+  if (S.boliche) {
+    const b = S.boliche.id;
+    if (b === 'envido2' && ['envido', 'real', 'falta'].includes(type)) pts *= 2;
+    if (b === 'truco1' && type === 'hand' && H.truco.querido) pts += 1;
+    if (b === 'faroles' && type === 'noquiero') pts += 1;
+    if (b === 'flor5' && type === 'flor' && pts === 3) pts = 5;
+  }
   if (w === 'r' && type === 'flor') {
     if (S.contraflor) { S.contraflor = false; pts = 0; popAt($('rivalRule'), 'Contraflor: su flor no vale', 'g'); }
     else if (hasJ('mataflor') && H.pHand0.some(isPieza)) { pts = Math.min(pts, 1); popAt($('rivalRule'), 'Mata Flor: vale 1', 'g'); }
@@ -632,7 +655,7 @@ async function scorePlayer(pts, type, opt) {
   const cards = cat === 'hand' || cat === 'mazo' || (cat === 'noquiero' && H.ended) ? H.wonCards.slice() : [];
   const ev = { type: evType, cat, pts, cards, hand: H.pHand0, isMano: S.mano === 'p', tanto: H.pTanto, pardas: H.res.filter(x => x === 't').length,
     level: H.truco.level, calledByMe: H.truco.pCalled, muestra: H.muestra, rejected: opt.rejected, rivalNear: S.rivalTarget - S.rivalPts <= 3, total: pts,
-    handWon: cat === 'hand' || cat === 'mazo' || opt.rejected === 'truco', res3: H.res[2] }; // un "no quiero" al truco es mano ganada
+    handWon: cat === 'hand' || cat === 'mazo' || opt.rejected === 'truco', res3: H.res[2], res: H.res.slice(), ciegas: !!H.ciegas }; // un "no quiero" al truco es mano ganada
   let total = pts; const name = EV_NOMBRE[evType];
   const show = () => { ev.total = total; setCuenta(name, total); };
   show(); SND.score(); await sleep(550);
@@ -680,7 +703,7 @@ async function fireHook(name) {
 async function playRound() {
   const r = R();
   S.mana = r.mana; S.manas = r.manas; S.rivalTarget = r.target; S.playerPts = 0; S.roundOver = null;
-  S.rivalPts = (manaHas('ventaja') ? 2 : 0) + (manaHas('patron') ? 4 : 0) + (hasJ('fiado') ? 3 : 0); S.contraflor = false;
+  S.rivalPts = (manaHas('ventaja') ? 2 : 0) + (manaHas('patron') ? 4 : 0) + (manaHas('abuela') ? 2 : 0) + (hasJ('fiado') ? 3 : 0); S.contraflor = false; S.cambiazo = false; S.dobleNada = false;
   S.playerPts = hasJ('pacto') ? 3 : 0;
   for (const j of S.jokers) if (j.id === 'manocaliente') j.v = 0;
   if (manaHas('mandinga')) { await mandingaIntro(); document.body.classList.add('mandinga'); requestAnimationFrame(alignMg); }
@@ -727,7 +750,7 @@ const show = id => $(id).classList.add('show'), hide = id => $(id).classList.rem
 function once(el) { return new Promise(r => { el.onclick = () => { audio(); r(); }; }); }
 async function showMesa() {
   $('mesaTitle').textContent = S.mesa === MESAS ? `Mesa ${S.mesa} · la última` : `Mesa ${S.mesa}`;
-  $('mesaSub').textContent = `Ganá el partido: vos jugás a ${PT()}, ellos a ${RIVAL_TARGET(S.mode)}. La meta sube en cada mesa.`;
+  $('mesaSub').textContent = `Ganá el partido: vos jugás a ${PT()}, ellos a ${RIVAL_TARGET(S.mode)}. La meta sube en cada mesa.` + (S.boliche ? ` Esta mesa: ${S.boliche.name} (${S.boliche.desc.toLowerCase()})` : '');
   const row = $('mesaRow'); row.innerHTML = '';
   S.rivals.forEach((rv, i) => {
     const d = document.createElement('div'); d.className = 'rv' + (i === S.idx ? ' cur' : i < S.idx ? ' done' : '');
@@ -741,11 +764,11 @@ async function showMesa() {
 async function showWin() {
   const r = R();
   const left = Math.floor(Math.max(0, S.rivalTarget - S.rivalPts) / 2), interest = Math.min(5, Math.floor(S.money / 5)), tac = manaHas('tacano') ? 2 : 0;
-  const mate = S.jokers.filter(j => j.id === 'matecocido').length, extra = Math.floor(Math.max(0, S.playerPts - PT()) / 3);
-  const tot = Math.max(0, r.pay + left + interest - tac + mate + extra);
+  const mate = 2 * S.jokers.filter(j => j.id === 'matecocido').length, dn = S.dobleNada ? (S.rivalPts <= S.rivalTarget / 2 ? 10 : -5) : 0, extra = Math.floor(Math.max(0, S.playerPts - PT()) / 3);
+  const tot = Math.max(0, r.pay + left + interest - tac + mate + extra + dn);
   $('winTitle').textContent = r.boss ? `¡Le ganaste a ${r.name}!` : '¡Ganaste el partido!';
   $('winSum').innerHTML = `<span>Premio por ${r.label.toLowerCase()}</span><b>$${r.pay}</b><span>Puntos que le faltaron al rival (1 cada 2)</span><b>$${left}</b>
-    <span>Interés (1 cada $5, máx 5)</span><b>$${interest}</b>${tac ? `<span>Tacaño</span><b>−$${tac}</b>` : ''}${mate ? `<span>Mate Cocido</span><b>$${mate}</b>` : ''}${extra ? `<span>Puntos de más (1 cada 3)</span><b>$${extra}</b>` : ''}<span style="border-top:1px solid #5a4a3a;padding-top:6px">Total</span><b style="border-top:1px solid #5a4a3a;padding-top:6px">$${tot}</b>`;
+    <span>Interés (1 cada $5, máx 5)</span><b>$${interest}</b>${tac ? `<span>Tacaño</span><b>−$${tac}</b>` : ''}${mate ? `<span>Mate Cocido</span><b>$${mate}</b>` : ''}${extra ? `<span>Puntos de más (1 cada 3)</span><b>$${extra}</b>` : ''}${dn ? `<span>Doble o Nada</span><b>${dn > 0 ? '$' + dn : '−$' + (-dn)}</b>` : ''}<span style="border-top:1px solid #5a4a3a;padding-top:6px">Total</span><b style="border-top:1px solid #5a4a3a;padding-top:6px">$${tot}</b>`;
   show('winOv'); await once($('btnCash')); hide('winOv');
   S.money += tot; SND.cash(); renderSide();
 }
@@ -787,10 +810,11 @@ function shopItem(kind, id, price, desc, onBuy, disabledReason, label) {
 // cada copla que juntás encarece la siguiente: $4, $6, $8…
 const coplaCost = () => 4 + 2 * (S.coplasBought || 0);
 const SILLA_COST = { 3: 8, 4: 12 };
+const rerollPrice = () => Math.max(1, S.rerollCost - (hasJ('barajador') ? 1 : 0));
 function giveCopla(id, el) { S.coplas[id] = (S.coplas[id] || 0) + 1; S.coplasBought = (S.coplasBought || 0) + 1; popAt(el, `¡${COPLA[id].name}: +${S.coplas[id]}!`, 'g'); }
 function coplaDesc(id) { return `${COPLA[id].desc} <i>(Tenés +${S.coplas[id] || 0}.)</i>`; }
 function renderShop() {
-  $('rrCost').textContent = S.freeReroll ? 'gratis' : '$' + S.rerollCost; $('btnReroll').disabled = !S.freeReroll && S.money < S.rerollCost;
+  const rrc = rerollPrice(); $('rrCost').textContent = S.freeReroll ? 'gratis' : '$' + rrc; $('btnReroll').disabled = !S.freeReroll && S.money < rrc;
   const J = $('shopJ'); J.innerHTML = '';
   shop.j.forEach((id, i) => {
     if (!id) { const s = document.createElement('div'); s.className = 'item sold'; J.appendChild(s); return; }
@@ -855,7 +879,7 @@ async function showShop() {
   H = null; S.mana = null; S.manas = null; S.playerPts = 0; S.rivalPts = 0; renderAll(); $('table').classList.add('shopping'); renderShop();
   S.freeReroll = hasJ('barajador');
   renderShop();
-  $('btnReroll').onclick = () => { if (S.freeReroll) { S.freeReroll = false; } else { if (S.money < S.rerollCost) return; S.money -= S.rerollCost; S.rerollCost++; } shop.j = rollJokers(2); shop.c = rollItems(2); SND.card(); refreshShop(); };
+  $('btnReroll').onclick = () => { if (S.freeReroll) { S.freeReroll = false; } else { const c = rerollPrice(); if (S.money < c) return; S.money -= c; S.rerollCost++; } shop.j = rollJokers(2); shop.c = rollItems(2); SND.card(); refreshShop(); };
   await once($('btnNext'));
   $('packOpen').classList.remove('on'); $('table').classList.remove('shopping'); selJoker = -1; $('sellBar').style.display = 'none';
 }

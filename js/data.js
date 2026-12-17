@@ -27,7 +27,7 @@ const COMODINES = [
   { id: 'reyes', name: 'Corte de Reyes', rar: 2, cost: 7, icon: 'crown', passive: true, desc: 'Tus <b>figuras</b> (10, 11 y 12) le ganan a los 3.' },
   { id: 'sietebravo', name: 'Siete Bravo', rar: 1, cost: 4, icon: 'seven', passive: true, desc: 'Tus 7 de copas y de bastos valen como el <b>7 de oros</b>.' },
   { id: 'pardas', name: 'Pardas a Favor', rar: 2, cost: 6, icon: 'eq', passive: true, desc: 'Las <b>pardas</b> las ganás vos.' },
-  { id: 'envidoeterno', name: 'Envido Eterno', rar: 2, cost: 6, icon: 'eye', passive: true, desc: 'Podés tocar <b>envido en cualquier baza</b>, antes de tirar tu carta.', descAR: 'Podés cantar <b>envido en cualquier baza</b>, antes de tirar tu carta.' },
+  { id: 'envidoeterno', name: 'Envido Eterno', rar: 2, cost: 4, icon: 'eye', passive: true, desc: 'Podés tocar <b>envido en cualquier baza</b>, antes de tirar tu carta.', descAR: 'Podés cantar <b>envido en cualquier baza</b>, antes de tirar tu carta.' },
   { id: 'retrucador', name: 'Retrucador', rar: 1, cost: 5, icon: 'bubble', passive: true, desc: 'Podés gritar <b>retruco de entrada</b> (vale 3).', descAR: 'Podés cantar <b>retruco de entrada</b> (vale 3).' },
   { id: 'mangalarga', name: 'Manga Larga', rar: 3, cost: 11, icon: 'sleeve', passive: true, desc: 'Recibís <b>4 cartas</b> y jugás 3. Tu envido cuenta las 4.' },
   { id: 'doblemuestra', name: 'Doble Muestra', rar: 3, cost: 10, icon: 'muestra', passive: true, mode: 'uy', desc: 'Sale una <b>segunda muestra</b>: tus cartas son pieza en cualquiera de los dos palos.' },
@@ -36,7 +36,7 @@ const COMODINES = [
   { id: 'miron', name: 'El Mirón', rar: 1, cost: 3, icon: 'eye', passive: true, desc: 'Sabés si el rival tiene <b>buen envido</b> (27 o más).', descUY: 'Sabés si el rival tiene <b>buen envido</b> (31 o más).' },
   // más puntos
   { id: 'griton', name: 'El Gritón', rar: 1, cost: 5, icon: 'fire', desc: '<b class=g>+1</b> a cada truco querido que ganás.', fn: ev => TRUCO_EVS.includes(ev.type) ? [{ p: 1 }] : [] },
-  { id: 'valeseis', name: 'Vale Seis', rar: 2, cost: 6, icon: 'six', desc: 'El <b>vale cuatro</b> que ganás vale 6.', fn: ev => ev.type === 'vale4' ? [{ p: 2 }] : [] },
+  { id: 'valeseis', name: 'Vale Seis', rar: 2, cost: 5, icon: 'six', desc: 'El <b>vale cuatro</b> que ganás vale 6, y el <b>retruco</b> que ganás vale 4.', fn: ev => ev.type === 'vale4' ? [{ p: 2 }] : ev.type === 'retruco' ? [{ p: 1 }] : [] },
   { id: 'faltero', name: 'El Faltero', rar: 2, cost: 6, icon: 'fire', desc: 'La <b>falta envido</b> que ganás vale el doble y te da <b class=d>+$2</b>.', fn: ev => ev.type === 'falta' ? [{ x: 2 }, { $: 2 }] : [] },
   { id: 'tantero', name: 'El Tantero', rar: 1, cost: 5, icon: 'n33', desc: '<b class=g>+1</b> a cada envido que ganás, también cuando te dicen "no quiero".', fn: ev => ENV_EVS.includes(ev.type) || (ev.type === 'noquiero' && ev.rejected === 'envido') ? [{ p: 1 }] : [] },
   { id: 'florista', name: 'El Florista', rar: 1, cost: 5, icon: 'flower', mode: 'uy', desc: '<b class=g>+2</b> a cada flor que ganás.', fn: ev => ev.type === 'flor' ? [{ p: 2 }] : [] },
@@ -49,18 +49,18 @@ const COMODINES = [
   { id: 'fiado', name: 'Fiado', rar: 2, cost: 5, icon: 'jar', desc: '<b class=g>+2</b> en cada mano que ganás (también si te dicen "no quiero" al truco), pero el rival arranca cada partido con <b class=m>3 puntos</b>.', fn: ev => ev.handWon ? [{ p: 2 }] : [] },
   { id: 'sinred', name: 'Sin Red', rar: 2, cost: 6, icon: 'foot', desc: '<b class=g>+1</b> en todo lo que ganás, pero no podés irte al mazo ni decir "no quiero" al truco.', fn: () => [{ p: 1 }] },
   { id: 'apostador', name: 'El Apostador', rar: 1, cost: 4, icon: 'coin', desc: '<b class=d>+$1</b> por cada punto que hacés, <b class=m>−$1</b> por cada punto del rival.', fn: ev => [{ $: ev.total }] },
-  { id: 'chanta', name: 'El Chanta', rar: 1, cost: 5, icon: 'mask', desc: '<b class=d>+$3</b> cada vez que te dicen "no quiero" a un truco que cantaste sin tener ninguna mata.', descUY: '<b class=d>+$3</b> cada vez que te dicen "no quiero" a un truco que gritaste sin tener ninguna pieza ni mata.', fn: ev => ev.type === 'noquiero' && ev.rejected === 'truco' && !ev.hand.some(c => isMata(c, ev.muestra)) ? [{ $: 3 }] : [] },
-  { id: 'avaro', name: 'El Avaro', rar: 1, cost: 4, icon: 'oro', desc: '<b class=d>+$1</b> por cada <b>oro</b> que gane una baza.', fn: ev => ev.cards.filter(c => c.p === 'oro').map(c => ({ $: 1, card: c })) },
+  { id: 'chanta', name: 'El Chanta', rar: 1, cost: 5, icon: 'mask', desc: '<b class=g>+1</b> y <b class=d>+$3</b> cada vez que te dicen "no quiero" a un truco que cantaste sin tener ninguna mata.', descUY: '<b class=g>+1</b> y <b class=d>+$3</b> cada vez que te dicen "no quiero" a un truco que gritaste sin tener ninguna pieza ni mata.', fn: ev => ev.type === 'noquiero' && ev.rejected === 'truco' && !ev.hand.some(c => isMata(c, ev.muestra)) ? [{ p: 1 }, { $: 3 }] : [] },
+  { id: 'avaro', name: 'El Avaro', rar: 1, cost: 3, icon: 'oro', desc: '<b class=d>+$1</b> por cada <b>oro</b> que gane una baza, y <b class=g>+1</b> si ganás la mano con dos oros o más.', fn: ev => { const o = ev.cards.filter(c => c.p === 'oro'); return [...o.map(c => ({ $: 1, card: c })), ...(ev.handWon && o.length >= 2 ? [{ p: 1 }] : [])]; } },
   { id: 'primera', name: 'Ganador de Primera', rar: 1, cost: 4, icon: 'one', desc: '<b class=d>+$2</b> cada vez que ganás la primera baza.', on: { primeraGanada: () => ({ $: 2 }) } },
   // baratos
-  { id: 'matecocido', name: 'Mate Cocido', rar: 1, cost: 3, icon: 'mate', desc: '<b class=d>+$1</b> extra cada vez que ganás un partido.' },
+  { id: 'matecocido', name: 'Mate Cocido', rar: 1, cost: 3, icon: 'mate', desc: '<b class=d>+$2</b> extra cada vez que ganás un partido.' },
   { id: 'paciente', name: 'El Paciente', rar: 1, cost: 3, icon: 'hourglass', desc: '<b class=g>+1</b> si ganás la mano llevándote la tercera baza.', fn: ev => ev.handWon && ev.res3 === 'p' ? [{ p: 1 }] : [] },
   { id: 'demano', name: 'De Mano', rar: 1, cost: 3, icon: 'hand', desc: '<b class=g>+1</b> si ganás la mano siendo mano.', fn: ev => ev.handWon && ev.isMano ? [{ p: 1 }] : [] },
   { id: 'depie', name: 'De Pie', rar: 1, cost: 3, icon: 'foot', desc: '<b class=g>+1</b> si ganás la mano siendo pie.', fn: ev => ev.handWon && !ev.isMano ? [{ p: 1 }] : [] },
-  { id: 'envidochico', name: 'Envido Chico', rar: 1, cost: 3, icon: 'eye', desc: '<b class=g>+1</b> si ganás un envido con 25 o menos.', descUY: '<b class=g>+1</b> si ganás un envido con 29 o menos.', fn: ev => ENV_EVS.includes(ev.type) && ev.tanto <= (ev.muestra ? 29 : 25) ? [{ p: 1 }] : [] },
-  { id: 'sotero', name: 'El Sotero', rar: 1, cost: 2, icon: 'n10', desc: '<b class=g>+1</b> si una <b>sota</b> gana una baza.', fn: ev => ev.cards.some(c => c.n === 10) ? [{ p: 1 }] : [] },
-  { id: 'barajador', name: 'Barajador', rar: 1, cost: 3, icon: 'paw', passive: true, desc: 'El primer <b>cambio</b> de cada tienda es gratis.' },
-  { id: 'contapardas', name: 'Contapardas', rar: 1, cost: 2, icon: 'eq', desc: '<b class=d>+$1</b> por cada parda de la mano que ganás.', fn: ev => ev.handWon && ev.pardas ? [{ $: ev.pardas }] : [] },
+  { id: 'envidochico', name: 'Envido Chico', rar: 1, cost: 3, icon: 'eye', desc: '<b class=g>+2</b> si ganás un envido con 25 o menos, y <b class=g>+1</b> cuando te dicen "no quiero" a un envido.', descUY: '<b class=g>+2</b> si ganás un envido con 29 o menos, y <b class=g>+1</b> cuando te dicen "no quiero" a un envido.', fn: ev => ENV_EVS.includes(ev.type) && ev.tanto <= (ev.muestra ? 29 : 25) ? [{ p: 2 }] : ev.type === 'noquiero' && ev.rejected === 'envido' ? [{ p: 1 }] : [] },
+  { id: 'sotero', name: 'El Sotero', rar: 1, cost: 3, icon: 'n10', desc: '<b class=g>+1</b> y <b class=d>+$1</b> por cada <b>sota</b> que gana una baza.', fn: ev => ev.cards.filter(c => c.n === 10).flatMap(c => [{ p: 1, card: c }, { $: 1 }]) },
+  { id: 'barajador', name: 'Barajador', rar: 1, cost: 3, icon: 'paw', passive: true, desc: 'El primer <b>cambio</b> de cada tienda es gratis y los demás cuestan <b>$1 menos</b>.' },
+  { id: 'contapardas', name: 'Contapardas', rar: 1, cost: 3, icon: 'eq', desc: '<b class=g>+1</b> y <b class=d>+$1</b> por cada parda de la mano que ganás.', fn: ev => ev.handWon && ev.pardas ? [{ p: ev.pardas }, { $: ev.pardas }] : [] },
   // nuevos (v3): te piden jugar distinto
   { id: 'novato', name: 'Payador Novato', rar: 2, cost: 7, icon: 'guitar', scale: true, desc: 'Cada canto querido que ganás le suma +1 (máximo +4). Suma eso en cada canto que ganás. <i>(Ahora: +{v})</i>', fn: (ev, i) => i.v > 0 && (TRUCO_EVS.includes(ev.type) || ENV_EVS.includes(ev.type) || ev.type === 'flor') ? [{ p: Math.min(4, i.v) }] : [] },
   { id: 'remate', name: 'El Remate', rar: 1, cost: 4, icon: 'arrow', desc: '<b class=g>+2</b> a lo que ganás cuando te faltan 4 o menos para ganar el partido.', fn: (ev, i, S) => PLAYER_TARGET_MESA[S.mesa] - S.playerPts <= 4 ? [{ p: 2 }] : [] },
@@ -68,6 +68,14 @@ const COMODINES = [
   { id: 'guapo', name: 'El Guapo', rar: 1, cost: 4, icon: 'fire', desc: '<b class=g>+3</b> a cada truco que te canta el rival, vos querés y ganás.', descUY: '<b class=g>+3</b> a cada truco que te grita el rival, vos querés y ganás.', fn: ev => TRUCO_EVS.includes(ev.type) && !ev.calledByMe ? [{ p: 3 }] : [] },
   { id: 'poker', name: 'Cara de Póker', rar: 2, cost: 6, icon: 'mask', passive: true, desc: 'Cuando cantás truco, <b>1 de cada 3</b> veces el rival se achica aunque tenga cartas.', descUY: 'Cuando gritás truco, <b>1 de cada 3</b> veces el rival se achica aunque tenga cartas.' },
   { id: 'mataflor', name: 'Mata Flor', rar: 1, cost: 4, icon: 'flower', passive: true, mode: 'uy', desc: 'Si tenés al menos una <b>pieza</b>, la flor del rival vale <b>1</b>.' },
+  { id: 'mentiroso', name: 'Mentiroso de Ley', rar: 2, cost: 6, icon: 'mask', desc: '<b class=g>+4</b> y <b class=d>+$2</b> al truco querido que ganás si lo cantaste sin ninguna mata.', descUY: '<b class=g>+4</b> y <b class=d>+$2</b> al truco querido que ganás si lo gritaste sin ninguna mata ni pieza.', fn: ev => TRUCO_EVS.includes(ev.type) && ev.calledByMe && !ev.hand.some(c => isMata(c, ev.muestra)) ? [{ p: 4 }, { $: 2 }] : [] },
+  { id: 'barrida', name: 'La Barrida', rar: 2, cost: 6, icon: 'fire', desc: 'Si ganás <b>las tres bazas</b>, la mano vale el triple.', fn: ev => ev.cat === 'hand' && ev.res && ev.res.length === 3 && ev.res.every(x => x === 'p') ? [{ x: 3 }] : [] },
+  { id: 'pulperia', name: 'Fiado en la Pulpería', rar: 1, cost: 3, icon: 'coin', desc: '<b class=d>+$1</b> cada vez que el rival se va al mazo o te dice "no quiero".', fn: ev => ev.cat === 'mazo' || ev.type === 'noquiero' ? [{ $: 1 }] : [] },
+  { id: 'ciegas', name: 'Truco a Ciegas', rar: 2, cost: 6, icon: 'eye', desc: 'Cuando sos mano, podés cantar truco <b>antes de ver tus cartas</b>. Si lo ganás querido, <b class=g>+3</b>; si te dicen "no quiero", <b class=g>+1</b>.', descUY: 'Cuando sos mano, podés gritar truco <b>antes de ver tus cartas</b>. Si lo ganás querido, <b class=g>+3</b>; si te dicen "no quiero", <b class=g>+1</b>.', fn: ev => !ev.ciegas ? [] : TRUCO_EVS.includes(ev.type) ? [{ p: 3 }] : ev.type === 'noquiero' && ev.rejected === 'truco' ? [{ p: 1 }] : [] },
+  { id: 'mazocorto', name: 'Mazo Corto', rar: 2, cost: 5, icon: 'four4', passive: true, desc: 'Se juega <b>sin los 4 ni los 5</b>: las cartas del medio valen más.' },
+  { id: 'sena', name: 'La Seña', rar: 1, cost: 4, icon: 'eye', passive: true, desc: 'Si ganás la <b>primera</b>, ves la mejor carta que le queda al rival.' },
+  { id: 'cambiazo', name: 'El Cambiazo', rar: 2, cost: 5, icon: 'paw', passive: true, desc: 'Una vez por partido, después de la primera baza, cambiás tu carta <b>más baja</b> por la de arriba del mazo.' },
+  { id: 'coleccionista', name: 'Coleccionista de Matas', rar: 2, cost: 8, icon: 'espada', scale: true, desc: 'Cada vez que una <b>mata</b> tuya gana una baza le suma +1 (máximo +4). Suma eso en cada mano que ganás. <i>(Ahora: +{v})</i>', fn: (ev, i) => ev.handWon && i.v > 0 ? [{ p: Math.min(4, i.v) }] : [] },
   // legendarios: aparecen desde la mesa 5
   { id: 'pacto', name: 'Pacto con Mandinga', rar: 4, cost: 13, icon: 'devil', passive: true, desc: 'Las <b>pardas son tuyas</b> siempre (aunque el rival tenga su maña) y arrancás cada partido con <b class=g>3 puntos</b>.' },
   { id: 'trucoinfinito', name: 'Truco Infinito', rar: 4, cost: 12, icon: 'infinity', passive: true, desc: 'Podés revirar el truco <b>aunque el último "quiero" haya sido tuyo</b>, y después del vale cuatro subir a <b>Vale Seis</b> (6) y <b>Vale Ocho</b> (8).' },
@@ -90,16 +98,23 @@ const MANAS = [
 ];
 const JEFES = [
   { id: 'tahur', name: 'El Tahúr', desc: 'Recibe 4 cartas y se queda con las 3 mejores. Siempre es mano.' },
-  { id: 'abuela', name: 'La Abuela', desc: 'En su mesa el envido vale el doble, y ella lo quiere con 27 o más.', descUY: 'En su mesa el envido vale el doble, y ella lo quiere con 31 o más.' },
+  { id: 'abuela', name: 'La Abuela', desc: 'Arranca con 2 puntos. En su mesa el envido vale el doble, y ella lo quiere con 27 o más.', descUY: 'Arranca con 2 puntos. En su mesa el envido vale el doble, y ella lo quiere con 31 o más.' },
   { id: 'mudo', name: 'El Mudo', desc: 'No podés cantar truco, y él canta retruco de entrada.', descUY: 'No podés gritar truco, y él grita retruco de entrada.' },
-  { id: 'bruja', name: 'La Bruja', desc: 'Apaga tu comodín más caro.' },
+  { id: 'bruja', name: 'La Bruja', desc: 'Apaga tus <b>dos</b> comodines más caros.' },
   { id: 'cuentero', name: 'El Cuentero', desc: 'Miente el doble, y si le decís "no quiero" a su truco suma 1 más.', descUY: 'Miente el doble, y si le decís "no quiero" a su truco suma 1 más.' },
   { id: 'patron', name: 'El Patrón', desc: 'Arranca el partido con 4 puntos.' },
   { id: 'comisario', name: 'El Comisario', desc: 'No podés irte al mazo, y cada "no quiero" tuyo le da 1 punto más.' },
-  { id: 'cura', name: 'El Cura', mode: 'uy', desc: 'En su mesa no hay flor (las piezas valen igual).' },
+  { id: 'cura', name: 'El Cura', mode: 'uy', desc: 'En su mesa no hay flor (las piezas valen igual), y el envido que te gana vale el doble.' },
 ];
 const MANDINGA = { id: 'mandinga', name: 'Mandinga', desc: 'Recibe 5 cartas y se queda con las 3 mejores. Además, las pardas las gana él.' };
 const MANA_DESDE = { cobrador: 2 }; // Cobrador sólo desde la mesa 4 (escalón 1)
+// boliches: algunas mesas tienen una regla propia que vale para los dos
+const BOLICHES = [
+  { id: 'envido2', name: 'Noche de envido', desc: 'El envido querido vale el doble.' },
+  { id: 'truco1', name: 'Truco bravo', desc: 'El truco querido vale 1 más.' },
+  { id: 'faroles', name: 'Noche de faroles', desc: 'Cada "no quiero" vale 1 más.' },
+  { id: 'flor5', mode: 'uy', name: 'Peña florida', desc: 'La flor vale 5.' },
+];
 const RIVALES = ['El Tano', 'Doña Rosa', 'El Ruso', 'Chiche', 'El Colorado', 'Pocho', 'La Turca', 'El Flaco', 'Tito', 'Cacho', 'La Negra', 'El Vasco', 'Coco', 'Mirta', 'El Gallego', 'Beto', 'Pirucha', 'El Pelado'];
 
 // ── Cábalas (consumibles, 2 espacios) ──
@@ -112,6 +127,7 @@ const CABALAS = [
   { id: 'cinta', name: 'Cinta roja', icon: 'ribbon', desc: 'Ves todas las cartas del rival en esta mano.', apply: null },
   { id: 'vela', name: 'Vela encendida', icon: 'candle', desc: 'El rival <b>pierde 1 punto</b>.', apply: null },
   { id: 'contraflor', name: 'Contraflor', icon: 'flower', mode: 'uy', desc: 'La próxima <b>flor del rival</b> en este partido no vale nada.', apply: null },
+  { id: 'doblenada', name: 'Doble o Nada', icon: 'coin', desc: 'Si ganás este partido sin que el rival pase de la mitad de su meta, cobrás <b class=d>$10</b>; si no, perdés <b class=m>$5</b>.', apply: null },
   { id: 'pata', name: 'Pata de conejo', icon: 'paw', desc: 'Cambiá tu mano por cartas nuevas (sólo antes de jugar una carta).', apply: null },
 ];
 const CABALA = Object.fromEntries(CABALAS.map(c => [c.id, c]));
