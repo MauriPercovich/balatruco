@@ -83,7 +83,7 @@ function newRun(mode) {
 }
 function genMesa() {
   const names = shuffled(RIVALES);
-  const target = RIVAL_TARGET(S.mode), tier = tierOf(S.mesa);
+  const target = RIVAL_TARGET(S.mode, S.mesa), tier = tierOf(S.mesa);
   const light = shuffled(MANAS.filter(m => (!m.mode || m.mode === S.mode) && (MANA_DESDE[m.id] || 1) <= tier + 1));
   const jefes = JEFES.filter(j => !j.mode || j.mode === S.mode);
   let boss;
@@ -98,7 +98,7 @@ function genMesa() {
     let manas;
     if (i === 0 && S.mesa === 1) manas = [];
     else if (i < 2) manas = tier === 0 ? [nextLight()] : [nextLight(), nextLight()];
-    else if (boss.id === 'mandinga') manas = [boss, pick(light.filter(m => m.id !== 'pardero'))];
+    else if (boss.id === 'mandinga') manas = [boss, pick(jefes.filter(j => !['patron', 'abuela', 'tahur'].includes(j.id)))]; // Mandinga: la suya + una de jefe
     else manas = tier === 0 ? [boss] : tier === 1 ? [boss, nextLight()] : [boss, heavy2];
     return { ...t, name: i === 2 ? boss.name : names[i], boss: i === 2, manas, mana: manas[0], target, tier };
   });
@@ -703,7 +703,7 @@ async function fireHook(name) {
 async function playRound() {
   const r = R();
   S.mana = r.mana; S.manas = r.manas; S.rivalTarget = r.target; S.playerPts = 0; S.roundOver = null;
-  S.rivalPts = (manaHas('ventaja') ? 2 : 0) + (manaHas('patron') ? 4 : 0) + (manaHas('abuela') ? 2 : 0) + (hasJ('fiado') ? 3 : 0); S.contraflor = false; S.cambiazo = false; S.dobleNada = false;
+  S.rivalPts = (manaHas('ventaja') ? 2 : 0) + (manaHas('patron') ? 4 : 0) + (manaHas('abuela') ? 2 : 0) + (manaHas('mandinga') ? 3 : 0) + (hasJ('fiado') ? 3 : 0); S.contraflor = false; S.cambiazo = false; S.dobleNada = false;
   S.playerPts = hasJ('pacto') ? 3 : 0;
   for (const j of S.jokers) if (j.id === 'manocaliente') j.v = 0;
   if (manaHas('mandinga')) { await mandingaIntro(); document.body.classList.add('mandinga'); requestAnimationFrame(alignMg); }
@@ -750,7 +750,7 @@ const show = id => $(id).classList.add('show'), hide = id => $(id).classList.rem
 function once(el) { return new Promise(r => { el.onclick = () => { audio(); r(); }; }); }
 async function showMesa() {
   $('mesaTitle').textContent = S.mesa === MESAS ? `Mesa ${S.mesa} · la última` : `Mesa ${S.mesa}`;
-  $('mesaSub').textContent = `Ganá el partido: vos jugás a ${PT()}, ellos a ${RIVAL_TARGET(S.mode)}. La meta sube en cada mesa.` + (S.boliche ? ` Esta mesa: ${S.boliche.name} (${S.boliche.desc.toLowerCase()})` : '');
+  $('mesaSub').textContent = `Ganá el partido: vos jugás a ${PT()}, ellos a ${RIVAL_TARGET(S.mode, S.mesa)}. Tu meta sube y la de ellos baja en cada mesa.` + (S.boliche ? ` Esta mesa: ${S.boliche.name} (${S.boliche.desc.toLowerCase()})` : '');
   const row = $('mesaRow'); row.innerHTML = '';
   S.rivals.forEach((rv, i) => {
     const d = document.createElement('div'); d.className = 'rv' + (i === S.idx ? ' cur' : i < S.idx ? ' done' : '');
@@ -779,7 +779,7 @@ function rollJokers(n) {
   const owned = new Set(S.jokers.map(j => j.id)); const pool = COMODINES.filter(c => !owned.has(c.id) && (!c.mode || c.mode === S.mode));
   const out = [];
   for (let i = 0; i < n && pool.length; i++) {
-    const r = Math.random(), legend = S.mesa >= LEGEND_MESA, rar = r < .6 ? 1 : r < .88 ? 2 : r < .96 || !legend ? 3 : 4;
+    const r = Math.random(), legend = S.mesa >= LEGEND_MESA, rar = r < .58 ? 1 : r < .84 ? 2 : r < .92 || !legend ? 3 : 4;
     let cand = pool.filter(c => c.rar === rar); if (!cand.length) cand = pool;
     const c = pick(cand); out.push(c.id); pool.splice(pool.indexOf(c), 1);
   }
@@ -794,7 +794,7 @@ function rollItems(n) {
 const SOBRES = [
   { id: 'pj', name: 'Sobre de Comodines', cost: 6, icon: 'star', n: 2, kind: 'j', desc: 'Elegí 1 de 2 comodines' },
   { id: 'pc', name: 'Sobre de Cábalas', cost: 4, icon: 'clover', n: 3, kind: 'c', desc: 'Elegí 1 de 3 cábalas' },
-  { id: 'pk', name: 'Sobre de Coplas', cost: 5, icon: 'guitar', n: 3, kind: 'k', desc: 'Elegí 1 de 3 coplas' },
+  { id: 'pk', name: 'Sobre de Coplas', cost: 9, icon: 'guitar', n: 3, kind: 'k', desc: 'Elegí 1 de 3 coplas' },
 ];
 function shopItem(kind, id, price, desc, onBuy, disabledReason, label) {
   const it = document.createElement('div'); it.className = 'item';
@@ -808,7 +808,7 @@ function shopItem(kind, id, price, desc, onBuy, disabledReason, label) {
   it.appendChild(b); return it;
 }
 // cada copla que juntás encarece la siguiente: $4, $6, $8…
-const coplaCost = () => 4 + 2 * (S.coplasBought || 0);
+const coplaCost = () => 6 + 3 * (S.coplasBought || 0);
 const SILLA_COST = { 3: 8, 4: 12 };
 const rerollPrice = () => Math.max(1, S.rerollCost - (hasJ('barajador') ? 1 : 0));
 function giveCopla(id, el) { S.coplas[id] = (S.coplas[id] || 0) + 1; S.coplasBought = (S.coplasBought || 0) + 1; popAt(el, `¡${COPLA[id].name}: +${S.coplas[id]}!`, 'g'); }

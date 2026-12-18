@@ -4,8 +4,9 @@
 const PLAYER_TARGET_MESA = [0, 9, 11, 13, 15, 17, 19, 21, 24];
 const PLAYER_TARGET = 15; // compat
 const MESAS = 8;
-// el rival juega siempre a 15 (17 en el uruguayo: la flor le da más varianza)
-const RIVAL_TARGET = mode => mode === 'uy' ? 17 : 15;
+// el rival juega a cada vez menos (en el uruguayo, 2 más: la flor le da más varianza)
+const RIVAL_T = { ar: [0, 15, 14, 13, 12, 11, 10, 9, 8], uy: [0, 17, 16, 15, 14, 13, 12, 11, 10] };
+const RIVAL_TARGET = (mode, mesa) => RIVAL_T[mode === 'uy' ? 'uy' : 'ar'][mesa];
 // escalones de dificultad: 0 = mesas 1-3, 1 = mesas 4-6, 2 = mesas 7-8
 const tierOf = mesa => mesa <= 3 ? 0 : mesa <= 6 ? 1 : 2;
 const LEGEND_MESA = 5;
@@ -77,11 +78,11 @@ const COMODINES = [
   { id: 'cambiazo', name: 'El Cambiazo', rar: 2, cost: 5, icon: 'paw', passive: true, desc: 'Una vez por partido, después de la primera baza, cambiás tu carta <b>más baja</b> por la de arriba del mazo.' },
   { id: 'coleccionista', name: 'Coleccionista de Matas', rar: 2, cost: 8, icon: 'espada', scale: true, desc: 'Cada vez que una <b>mata</b> tuya gana una baza le suma +1 (máximo +4). Suma eso en cada mano que ganás. <i>(Ahora: +{v})</i>', fn: (ev, i) => ev.handWon && i.v > 0 ? [{ p: Math.min(4, i.v) }] : [] },
   // legendarios: aparecen desde la mesa 5
-  { id: 'pacto', name: 'Pacto con Mandinga', rar: 4, cost: 13, icon: 'devil', passive: true, desc: 'Las <b>pardas son tuyas</b> siempre (aunque el rival tenga su maña) y arrancás cada partido con <b class=g>3 puntos</b>.' },
-  { id: 'trucoinfinito', name: 'Truco Infinito', rar: 4, cost: 12, icon: 'infinity', passive: true, desc: 'Podés revirar el truco <b>aunque el último "quiero" haya sido tuyo</b>, y después del vale cuatro subir a <b>Vale Seis</b> (6) y <b>Vale Ocho</b> (8).' },
-  { id: 'ojodiablo', name: 'Ojo del Diablo', rar: 4, cost: 12, icon: 'evil', passive: true, desc: 'Ves <b>siempre</b> todas las cartas del rival.' },
-  { id: 'payador', name: 'El Payador Eterno', rar: 4, cost: 14, icon: 'guitar', scale: true, desc: 'Cada canto querido que ganás (truco, envido o flor) le suma +1 para siempre. Suma eso en <b>cada canto</b> que ganás. <i>(Ahora: +{v})</i>', fn: (ev, i) => i.v > 0 && (TRUCO_EVS.includes(ev.type) || ENV_EVS.includes(ev.type) || ev.type === 'flor') ? [{ p: i.v }] : [] },
-  { id: 'cartabrava', name: 'Carta Brava', rar: 4, cost: 14, icon: 'espada', passive: true, desc: 'El <b>as de espadas</b> te toca a vos en todas las manos.' },
+  { id: 'pacto', name: 'Pacto con Mandinga', rar: 4, cost: 10, icon: 'devil', desc: 'Las <b>pardas son tuyas</b> siempre, arrancás cada partido con <b class=g>3 puntos</b> y <b class=g>+1</b> a cada mano que ganás.', fn: ev => ev.handWon ? [{ p: 1 }] : [] },
+  { id: 'trucoinfinito', name: 'Truco Infinito', rar: 4, cost: 10, icon: 'infinity', desc: 'El <b>truco querido</b> que ganás vale el <b>doble</b>, y <b class=g>+2</b> cuando te dicen "no quiero" a tu truco. Podés revirar aunque el último "quiero" haya sido tuyo, y subir a <b>Vale Seis</b> y <b>Vale Ocho</b>.', fn: ev => TRUCO_EVS.includes(ev.type) ? [{ x: 2 }] : ev.type === 'noquiero' && ev.rejected === 'truco' && ev.calledByMe ? [{ p: 2 }] : [] },
+  { id: 'ojodiablo', name: 'Ojo del Diablo', rar: 4, cost: 10, icon: 'evil', desc: 'Ves <b>siempre</b> todas las cartas del rival, y <b class=g>+1</b> a cada mano que ganás.', fn: ev => ev.handWon ? [{ p: 1 }] : [] },
+  { id: 'payador', name: 'El Payador Eterno', rar: 4, cost: 12, icon: 'guitar', scale: true, desc: 'Cada canto querido que ganás (truco, envido o flor) le suma +1 (máximo +5). Suma eso en <b>todo punto</b> que hacés. <i>(Ahora: +{v})</i>', fn: (ev, i) => i.v > 0 ? [{ p: Math.min(5, i.v) }] : [] },
+  { id: 'cartabrava', name: 'Carta Brava', rar: 4, cost: 11, icon: 'espada', desc: 'El <b>as de espadas</b> te toca a vos en todas las manos, y <b class=g>+2</b> cada vez que gana una baza.', fn: ev => ev.cards.filter(c => c.n === 1 && c.p === 'espada').map(c => ({ p: 2, card: c })) },
 ];
 const COMODIN = Object.fromEntries(COMODINES.map(c => [c.id, c]));
 const RAREZA = { 1: 'Común', 2: 'Poco común', 3: 'Raro', 4: 'Legendario' };
@@ -106,7 +107,7 @@ const JEFES = [
   { id: 'comisario', name: 'El Comisario', desc: 'No podés irte al mazo, y cada "no quiero" tuyo le da 1 punto más.' },
   { id: 'cura', name: 'El Cura', mode: 'uy', desc: 'En su mesa no hay flor (las piezas valen igual), y el envido que te gana vale el doble.' },
 ];
-const MANDINGA = { id: 'mandinga', name: 'Mandinga', desc: 'Recibe 5 cartas y se queda con las 3 mejores. Además, las pardas las gana él.' };
+const MANDINGA = { id: 'mandinga', name: 'Mandinga', desc: 'Recibe 5 cartas y se queda con las 3 mejores, gana las pardas y arranca con 3 puntos.' };
 const MANA_DESDE = { cobrador: 2 }; // Cobrador sólo desde la mesa 4 (escalón 1)
 // boliches: algunas mesas tienen una regla propia que vale para los dos
 const BOLICHES = [
