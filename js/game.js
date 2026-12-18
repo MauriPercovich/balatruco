@@ -104,6 +104,8 @@ function genMesa() {
   });
 }
 const R = () => S.rivals[S.idx];
+// rareza que se muestra: en el uruguayo, Manga Larga luce como legendario (sale igual y cuesta lo mismo)
+const shownRar = def => def.auraUY && S && S.mode === 'uy' ? 4 : def.rar;
 const PT = () => PLAYER_TARGET_MESA[S.mesa] || 15; // a cuánto jugás en esta mesa
 const manaHas = id => !!S.manas && S.manas.some(m => m.id === id || (m.id === 'mandinga' && id === 'pardero'));
 const manasHTML = manas => manas.length ? manas.map(m => `<b>${m.name}:</b> ${manaDesc(m)}`).join('<br>') : '<b>Sin maña:</b> juega derecho.';
@@ -152,8 +154,8 @@ function jokerDesc(def, inst) {
 }
 function tileEl(kind, id, inst) {
   const d = document.createElement('div');
-  if (kind === 'j') { const def = COMODIN[id]; d.className = 'tile r' + def.rar; d.innerHTML = ART.icon(def.icon) + `<div class="tn">${def.name}</div>`;
-    tipOn(d, () => `<h4>${def.name}</h4>${jokerDesc(def, inst)}<div class="rar">${RAREZA[def.rar]} · ${def.passive ? 'rompe una regla' : 'comodín'}</div>`); }
+  if (kind === 'j') { const def = COMODIN[id]; d.className = 'tile r' + shownRar(def); d.innerHTML = ART.icon(def.icon) + `<div class="tn">${def.name}</div>`;
+    tipOn(d, () => `<h4>${def.name}</h4>${jokerDesc(def, inst)}<div class="rar">${RAREZA[shownRar(def)]} · ${def.passive ? 'rompe una regla' : 'comodín'}</div>`); }
   else if (kind === 'c') { const def = CABALA[id]; d.className = 'tile cab'; d.innerHTML = ART.icon(def.icon) + `<div class="tn">${def.name}</div>`;
     tipOn(d, () => `<h4>${def.name}</h4>${def.desc}<div class="rar">Cábala · se usa durante tu turno</div>`); }
   else { const def = COPLA[id]; d.className = 'tile cop'; d.innerHTML = ART.icon('guitar') + `<div class="tn">${def.name}</div>`;

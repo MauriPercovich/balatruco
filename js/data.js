@@ -30,7 +30,7 @@ const COMODINES = [
   { id: 'pardas', name: 'Pardas a Favor', rar: 2, cost: 6, icon: 'eq', passive: true, desc: 'Las <b>pardas</b> las ganás vos.' },
   { id: 'envidoeterno', name: 'Envido Eterno', rar: 2, cost: 4, icon: 'eye', passive: true, desc: 'Podés tocar <b>envido en cualquier baza</b>, antes de tirar tu carta.', descAR: 'Podés cantar <b>envido en cualquier baza</b>, antes de tirar tu carta.' },
   { id: 'retrucador', name: 'Retrucador', rar: 1, cost: 5, icon: 'bubble', passive: true, desc: 'Podés gritar <b>retruco de entrada</b> (vale 3).', descAR: 'Podés cantar <b>retruco de entrada</b> (vale 3).' },
-  { id: 'mangalarga', name: 'Manga Larga', rar: 3, cost: 11, icon: 'sleeve', passive: true, desc: 'Recibís <b>4 cartas</b> y jugás 3. Tu envido cuenta las 4.' },
+  { id: 'mangalarga', name: 'Manga Larga', rar: 3, auraUY: true, cost: 11, icon: 'sleeve', passive: true, desc: 'Recibís <b>4 cartas</b> y jugás 3. Tu envido cuenta las 4.' },
   { id: 'doblemuestra', name: 'Doble Muestra', rar: 3, cost: 10, icon: 'muestra', passive: true, mode: 'uy', desc: 'Sale una <b>segunda muestra</b>: tus cartas son pieza en cualquiera de los dos palos.' },
   { id: 'imitador', name: 'El Imitador', rar: 3, cost: 7, icon: 'mask', passive: true, desc: '<b>Copia</b> al comodín que tenga a su derecha.' },
   { id: 'manga', name: 'As en la Manga', rar: 2, cost: 4, icon: 'evil', passive: true, desc: 'Al empezar cada mano ves <b>una carta del rival</b>.' },
