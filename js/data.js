@@ -1,11 +1,11 @@
 /* Contenido del roguelike: comodines, mañas de los rivales, cábalas, coplas */
 'use strict';
 // v3: vos jugás a cada vez más (como las ciegas de Balatro) y el rival siempre a lo mismo
-const PLAYER_TARGET_MESA = [0, 9, 11, 13, 15, 17, 19, 21, 24];
+const PLAYER_TARGET_MESA = [0, 15, 15, 16, 17, 18, 19, 20, 22]; // nunca menos que el rival
 const PLAYER_TARGET = 15; // compat
 const MESAS = 8;
-// el rival juega a cada vez menos (en el uruguayo, 2 más: la flor le da más varianza)
-const RIVAL_T = { ar: [0, 15, 14, 13, 12, 11, 10, 9, 8], uy: [0, 17, 16, 15, 14, 13, 12, 11, 10] };
+// el rival juega a cada vez menos; vos nunca a menos que él
+const RIVAL_T = { ar: [0, 15, 14, 13, 12, 11, 10, 9, 8], uy: [0, 15, 14, 13, 12, 11, 10, 9, 8] };
 const RIVAL_TARGET = (mode, mesa) => RIVAL_T[mode === 'uy' ? 'uy' : 'ar'][mesa];
 // escalones de dificultad: 0 = mesas 1-3, 1 = mesas 4-6, 2 = mesas 7-8
 const tierOf = mesa => mesa <= 3 ? 0 : mesa <= 6 ? 1 : 2;

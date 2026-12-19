@@ -96,8 +96,7 @@ function genMesa() {
   S.boliche = S.mesa >= 2 && S.mesa < MESAS && Math.random() < .6 ? pick(bol) : null;
   S.rivals = TIPO_RIVAL.map((t, i) => {
     let manas;
-    if (i === 0 && S.mesa === 1) manas = [];
-    else if (i < 2) manas = tier === 0 ? [nextLight()] : [nextLight(), nextLight()];
+    if (i < 2) manas = tier === 0 ? [nextLight()] : [nextLight(), nextLight()];
     else if (boss.id === 'mandinga') manas = [boss, pick(jefes.filter(j => !['patron', 'abuela', 'tahur'].includes(j.id)))]; // Mandinga: la suya + una de jefe
     else manas = tier === 0 ? [boss] : tier === 1 ? [boss, nextLight()] : [boss, heavy2];
     return { ...t, name: i === 2 ? boss.name : names[i], boss: i === 2, manas, mana: manas[0], target, tier };
